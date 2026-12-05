@@ -6,6 +6,8 @@
   var form = $('audit-form'), input = $('audit-url'), err = $('audit-error');
   var progress = $('audit-progress'), result = $('audit-result');
   var data = null, site = null, unlocked = false, VISIBLE = 3;
+  // Le rapport complet s'ouvre quand le visiteur laisse un courriel valide (ou arrive par le lien reçu par courriel).
+  var courrielDonne = false, depuisCourriel = false, dernierCourriel = '';
   var NS = 'http://www.w3.org/2000/svg';
   var COLORS = ['#0E2A3B', '#FA7119', '#2D82AB', '#FEB412', '#19A9E0', '#9AAAB5'];
   var nf = new Intl.NumberFormat('fr-CA');
@@ -78,15 +80,16 @@
       // Jamais de rapport dégradé : si l'IA n'a pas pu trier, on le dit plutôt que d'afficher de mauvais mots-clés.
       if (!(res.j.ia && res.j.ia.tri)) throw new Error("L'analyse est temporairement indisponible. Réessayez dans quelques minutes.");
       data = res.j; redac = null; redacEnCours = false;
-      // Phase de test (?ia=1) : le rapport s'affiche en entier, sans demander de courriel.
-      var ouvert = true;
-      unlocked = ouvert;
-      if (ouvert) $('unlock').classList.add('done');
+      // Rapport complet : ouvert après le courriel. Sans courriel, le visiteur voit un aperçu.
+      unlocked = depuisCourriel || courrielDonne;
+      $('unlock').classList.add('done');
       await wait(300);
       progress.hidden = true;
       render();
       result.hidden = false;
-      $('unlock-fab').hidden = ouvert;
+      $('unlock-fab').hidden = true;
+      // Recommandations préparées d'avance : le courriel les contiendra et le déblocage sera instantané.
+      if (!unlocked) lancerRedaction();
       result.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (ex) {
       progress.hidden = true;
@@ -411,10 +414,21 @@
     redacEnCours = false;
     renderIA();
   }
+  // Boutons « Recevoir par courriel » et « Enregistrer en PDF » : en haut, au milieu et en bas du rapport.
+  function barre() {
+    if (!unlocked) return '<div class="ria-actions"><button type="button" class="btn btn-orange btn-sm ria-mail">🔒 Recevoir le rapport complet par courriel</button></div>';
+    return '<div class="ria-actions"><button type="button" class="btn btn-orange btn-sm ria-pdf">⬇ Enregistrer en PDF</button>' +
+      '<button type="button" class="btn btn-outline btn-sm ria-mail">✉ Me l\'envoyer par courriel</button></div>';
+  }
+  function enteteImpression() {
+    var d = new Date(data.cache || Date.now()).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+    return '<div class="print-only"><b>Expert 360</b> · expert-360.ca · Rapport Google Ads : ' + esc(data.site) + ' · ' + esc(d) + '</div>';
+  }
   function renderIA() {
     var box = $('rapport-ia'); if (!box || !data || !data.ia) return;
     var ia = data.ia, p = ia.profil, a = data.apercu, r = data.rapport, h = '';
     var services = ia.services || [], kws = r.motsCles || [];
+    h += enteteImpression() + barre();
     // 01 · Le métier
     var moitie = Math.ceil(p.services.length / 2);
     var liste = function (arr) { return '<ul>' + arr.map(function (x) { return '<li>' + esc(x.nom) + '</li>'; }).join('') + '</ul>'; };
@@ -452,6 +466,7 @@
       ms.map(function (m) { var v = m.recherches; return '<div><em>' + (v >= 1000 ? (Math.round(v / 100) / 10).toString().replace('.', ',') + 'k' : v) + '</em><i' + (v >= mx * 0.75 ? ' class="hi"' : '') + ' style="height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>' + esc(m.mois) + '</div>'; }).join('') +
       '</div><p class="ria-note">Pic en ' + esc(r.moisFort.replace(/\.$/, '')) + ', creux en ' + esc(r.moisFaible.replace(/\.$/, '')) + '. Le budget doit suivre cette courbe.</p></div>' +
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
+    h += barre();
     // 05 à 08 : rapport complet
     if (!unlocked) {
       h += sec('05', 'Concurrents', verrou('Qui capte les recherches de votre secteur, et sur quels mots-clés.'));
@@ -482,11 +497,63 @@
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
     h += sec('08', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services ont été gardées.</p>' +
       '<p><b>Limites :</b> les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec. Les coûts par clic sont des fourchettes pour une annonce en haut de page. ' + (en ? 'Les recherches en anglais sont incluses. ' : 'Les recherches en anglais ne sont pas incluses. ') + 'L’historique Google Ads de l’entreprise, s’il existe, n’a pas été consulté. Les budgets sont des estimations à valider avec les vraies données de conversion.</p></div>');
+    h += barre();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
     box.innerHTML = h;
-    Array.prototype.forEach.call(box.querySelectorAll('.ria-unlock'), function (b) { b.addEventListener('click', function () { $('unlock-fab').click(); }); });
+    Array.prototype.forEach.call(box.querySelectorAll('.ria-mail'), function (b) { b.addEventListener('click', ouvrirCourriel); });
+    Array.prototype.forEach.call(box.querySelectorAll('.ria-pdf'), function (b) { b.addEventListener('click', imprimer); });
+    Array.prototype.forEach.call(box.querySelectorAll('.ria-unlock'), function (b) { b.addEventListener('click', ouvrirCourriel); });
     if (unlocked) lancerRedaction();
   }
+
+  // ===== Recevoir le rapport par courriel / l'enregistrer en PDF =====
+  var dlg = $('mail-dialog'), mf = $('mail-form'), me = $('mail-error');
+  function ouvrirCourriel() {
+    showError(me, ''); $('mail-ok').hidden = true; $('mail-champs').hidden = false; $('mail-fin').hidden = true;
+    $('mail-title').textContent = unlocked ? 'Recevez le rapport par courriel' : 'Recevez votre rapport complet';
+    $('mail-intro').textContent = unlocked ? 'Nous vous envoyons le résumé et le lien du rapport complet, conservé 30 jours.'
+      : 'Entrez votre courriel : le rapport complet s\'affiche aussitôt, et vous recevez le lien par courriel pour le retrouver pendant 30 jours.';
+    $('mail-send').textContent = unlocked ? 'Envoyer le rapport' : 'Voir le rapport complet';
+    if (dernierCourriel && !$('mail-email').value) $('mail-email').value = dernierCourriel;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    setTimeout(function () { $('mail-email').focus(); }, 60);
+  }
+  function fermerCourriel() {
+    if (dlg.close) dlg.close(); else dlg.removeAttribute('open');
+    if (debloqueIci) { debloqueIci = false; $('rapport-ia').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  var debloqueIci = false;
+  function imprimer() {
+    var t = document.title, rendre = function () { document.title = t; window.removeEventListener('afterprint', rendre); };
+    if (data) document.title = 'Rapport Google Ads - ' + data.site;
+    window.addEventListener('afterprint', rendre);
+    setTimeout(rendre, 4000);
+    window.print();
+  }
+  $('mail-cancel').addEventListener('click', fermerCourriel);
+  $('mail-close').addEventListener('click', fermerCourriel);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) fermerCourriel(); });
+  mf.addEventListener('submit', async function (e) {
+    e.preventDefault(); showError(me, '');
+    var v = $('mail-email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { showError(me, 'Entrez une adresse courriel valide, par exemple : nom@entreprise.ca'); $('mail-email').focus(); return; }
+    var btn = $('mail-send'); btn.disabled = true; btn.textContent = 'Envoi en cours…';
+    try {
+      // Si les recommandations sont encore en préparation, on les attend un peu pour qu'elles soient dans le courriel.
+      var t0 = Date.now(); while (redacEnCours && Date.now() - t0 < 15000) await wait(300);
+      var r = await post('/api/envoyer', { courriel: v, site: data.site, bot: $('mail-bot').value });
+      if (!r.ok) throw new Error((r.j && r.j.error) || "L'envoi n'a pas fonctionné. Réessayez dans un instant.");
+      $('mail-champs').hidden = true;
+      var etaitVerrouille = !unlocked;
+      courrielDonne = true; dernierCourriel = v; unlocked = true; debloqueIci = etaitVerrouille;
+      $('mail-ok').textContent = (etaitVerrouille ? 'Merci ! Votre rapport complet est maintenant affiché. ' : '') + 'Nous l\'avons envoyé à ' + v + '. S\'il n\'arrive pas dans quelques minutes, vérifiez vos courriels indésirables.';
+      $('mail-ok').hidden = false; $('mail-fin').hidden = false;
+      $('mail-close').textContent = etaitVerrouille ? 'Voir le rapport' : 'Fermer';
+      renderIA();
+    } catch (ex) {
+      showError(me, ex instanceof SyntaxError ? "L'envoi n'a pas fonctionné. Réessayez dans un instant." : (ex.message || "L'envoi n'a pas fonctionné. Réessayez dans un instant."));
+    } finally { btn.disabled = false; btn.textContent = 'Envoyer le rapport'; }
+  });
 
   $('lead-form').addEventListener('submit', async function (e) {
     e.preventDefault();
@@ -527,6 +594,6 @@
     result.hidden = true; $('unlock-fab').hidden = true; input.value = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); input.focus();
   });
 
-  var q = new URLSearchParams(location.search).get('site');
-  if (q) input.value = q;
+  var qs = new URLSearchParams(location.search), q = qs.get('site');
+  if (q) { input.value = q; if (qs.get('rapport') === '1') { depuisCourriel = true; lancer(q, ''); } }
 })();

@@ -257,6 +257,29 @@ tr.locked td{filter:blur(5px)}
 .ria-blur{filter:blur(4px);user-select:none;color:#9aa5b1}
 .ria-lock{text-align:center}.ria-lock .btn{margin-top:8px}
 .ria-foot{font-size:.78rem;color:#5b6773;margin-top:1.5rem}
+.ria-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.print-only{display:none}
+.mail-dialog{border:0;border-radius:16px;padding:26px;max-width:460px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.3);color:#12324a}
+.mail-dialog::backdrop{background:rgba(18,50,74,.55)}
+.mail-dialog h3{margin:0 0 6px;font-size:1.25rem}
+.mail-dialog p{margin:0 0 14px;color:#5b6773;font-size:.95rem}
+.mail-dialog input[type=email]{min-height:50px;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:0 16px;font:inherit;font-size:16px;box-sizing:border-box}
+.mail-dialog input[type=email]:focus{outline:3px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+.mail-dialog [hidden]{display:none !important}
+.mail-dialog .audit-error{color:#B3261E;margin:8px 0 0;font-size:.92rem}
+.mail-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.mail-legal{font-size:.8rem !important;margin:12px 0 0 !important}
+.mail-ok{background:#e6f4ea;color:#1e7b3a;border-radius:12px;padding:14px 16px;font-size:.95rem;margin:0 0 14px}
+@media print{
+.site-header,.site-footer,.audit-hero,#audit-progress,.metier-bar,.ria-actions,#restart,#unlock-fab,.unlock,#mail-dialog,#report,.audit-note{display:none !important}
+.print-only{display:block !important;margin:0 0 12px;padding-bottom:10px;border-bottom:2px solid #12324a;font-size:.9rem;color:#12324a}
+body{background:#fff !important}
+.sec,.container{padding-top:0 !important;padding-bottom:0 !important}
+.ria-card,.ria-kpi,.ria-callout{break-inside:avoid;border-color:#cfd6dc}
+.ria-h{break-after:avoid}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{margin:14mm}
+}
 @media (max-width:600px){.ria-ex{display:none}.ria-2col{grid-template-columns:1fr}.ria-barcol,.ria-card td:nth-child(3):has(.ria-bar){display:none}.ria-chart em{display:none}}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://expert-360.ca/audit-google-ads#app","name":"Audit Google Ads gratuit","url":"https://expert-360.ca/audit-google-ads","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"fr-CA","description":"Entrez votre site et découvrez en quelques secondes le potentiel Google Ads de votre secteur au Québec : recherches par mois, coût par clic, concurrence et saisonnalité.","offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"provider":{"@id":"https://expert-360.ca/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"https://expert-360.ca/"},{"@type":"ListItem","position":2,"name":"Acquisition PPC","item":"https://expert-360.ca/acquisition-ppc"},{"@type":"ListItem","position":3,"name":"Audit Google Ads gratuit","item":"https://expert-360.ca/audit-google-ads"}]}]}</script>
@@ -420,6 +443,23 @@ tr.locked td{filter:blur(5px)}
 
 <!-- MODIF 5 : section « Comment lire le score » supprimée -->
 </main>
+<dialog id="mail-dialog" class="mail-dialog" aria-labelledby="mail-title">
+<form id="mail-form" novalidate>
+<h3 id="mail-title">Recevez votre rapport par courriel</h3>
+<p id="mail-intro">Nous vous envoyons le résumé et le lien du rapport complet, conservé 30 jours.</p>
+<div id="mail-ok" class="mail-ok" role="status" hidden></div>
+<div id="mail-champs">
+<label class="sr-only" for="mail-email">Votre courriel</label>
+<input id="mail-email" name="courriel" type="email" autocomplete="email" inputmode="email" placeholder="votre@courriel.ca" maxlength="254" required>
+<p hidden><label>Ne pas remplir <input name="bot-field" id="mail-bot" tabindex="-1" autocomplete="off"></label></p>
+<p id="mail-error" class="audit-error" role="alert" hidden></p>
+<div class="mail-actions"><button class="btn btn-orange" type="submit" id="mail-send">Envoyer le rapport</button><button class="btn btn-outline" type="button" id="mail-cancel">Annuler</button></div>
+<p class="mail-legal">En envoyant votre courriel, vous acceptez qu'Expert 360 vous contacte au sujet de cette analyse. <a href="/confidentialite">Confidentialité</a></p>
+</div>
+<div class="mail-actions" id="mail-fin" hidden><button class="btn btn-orange" type="button" id="mail-close">Fermer</button></div>
+</form>
+</dialog>
+
 <footer class="site-footer">
 <div class="container">
 <div class="foot-grid">
@@ -432,6 +472,6 @@ tr.locked td{filter:blur(5px)}
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=23" defer></script>
+<script src="/audit.js?v=25" defer></script>
 </body>
 </html>
