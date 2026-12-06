@@ -193,9 +193,9 @@ Services : ${profil.services.map((s, i) => i + ". " + s.nom).join(" ; ")}.
   return { garder, concurrents, incertains, service, intention };
 }
 
-// Rédaction des sections « Ce que je remarque » et « Budget indicatif », à partir des chiffres de Google
+// Rédaction de la section « Ce que je remarque », à partir des chiffres de Google
 // et du guide de bonnes pratiques d'Expert 360. Claude ne crée aucun chiffre de marché.
-const SYSTEME_REDIGER = `Tu es un expert Google Ads senior d'Expert 360 (Québec). Tu rédiges, en français, deux sections d'un audit Google Ads pour un prospect, à partir de son profil et des chiffres de Google Keyword Planner qu'on te donne.
+const SYSTEME_REDIGER = `Tu es un expert Google Ads senior d'Expert 360 (Québec). Tu rédiges, en français, la section d'observations d'un audit Google Ads pour un prospect, à partir de son profil et des chiffres de Google Keyword Planner qu'on te donne.
 
 Bonnes pratiques d'Expert 360 à appliquer :
 - Pages de destination dédiées par service (formulaire court sur la page, bouton d'appel, sans menu), jamais la page d'accueil. Si le site a déjà des pages de service, ne dis pas « il vous faut des pages » : propose de les décliner en pages de soumission.
@@ -208,26 +208,21 @@ Bonnes pratiques d'Expert 360 à appliquer :
 
 Règles d'écriture :
 - Chaque observation : un titre court en gras d'idée (champ "titre") et une ou deux phrases concrètes (champ "texte"), appuyées sur les chiffres fournis. Ton direct, professionnel, sans jargon inutile, sans promesse de résultat.
-- Pour chaque service, « volumeIntentionForte » est la part du volume où la personne veut clairement engager un prestataire. Si elle est bien inférieure au volume du service, dis-le : le potentiel réel est plus petit que le chiffre brut, et budgète sur la part forte.
-- N'invente aucun volume ni CPC : utilise seulement ceux fournis. Les montants de budget sont des estimations raisonnables à partir des CPC et volumes fournis.
+- Pour chaque service, « volumeIntentionForte » est la part du volume où la personne veut clairement engager un prestataire. Si elle est bien inférieure au volume du service, dis-le : le potentiel réel est plus petit que le chiffre brut, et concentre-toi sur la part forte.
+- N'invente aucun volume ni CPC : utilise seulement ceux fournis. Ne donne AUCUN montant de budget ni de prévision de clics, et ne nomme AUCUN concurrent : ces sujets sont réservés à l'appel avec Expert 360.
 - Ne recommande pas ce que l'entreprise a déjà (voir « déjà en place »).
 - 5 observations, chacune en 2 phrases au plus.
-- Budget : un budget de DÉMARRAGE réaliste pour une PME québécoise, qui vise une part des recherches qualifiées (pas leur totalité). Calcule environ 25 à 40 % des recherches × 5 % de clics × CPC moyen, arrondis ; le total se situe d'habitude entre 1 000 et 4 000 $ par mois. Concentre le budget sur les services à fort volume ; un service à moins de 100 recherches par mois n'a pas de campagne seule.
-- Mots-clés négatifs : jamais un terme qui décrit un service de l'entreprise, ni une langue que le site sert (si le site a une version anglaise, n'exclus pas les recherches en anglais). Un budget par campagne (2 à 4 campagnes, regroupant les services), avec une fourchette mensuelle et l'ajustement saisonnier. 6 à 12 mots-clés négatifs. Inclure au départ les termes d'intention non commerciale (« gratuit », « free », « modèle », « template », « emploi », « cours »), sauf si l'entreprise les vend ; ils filtrent les recherches « gratuites » qui restent dans les volumes.
+- Mots-clés négatifs : jamais un terme qui décrit un service de l'entreprise, ni une langue que le site sert (si le site a une version anglaise, n'exclus pas les recherches en anglais). 6 à 12 mots-clés négatifs. Inclure au départ les termes d'intention non commerciale (« gratuit », « free », « modèle », « template », « emploi », « cours »), sauf si l'entreprise les vend ; ils filtrent les recherches « gratuites » qui restent dans les volumes.
 
 Réponds uniquement en JSON, sans texte autour :
-{"observations":[{"titre":"","texte":""}],"budget":[{"campagne":"","min":0,"max":0,"saison":""}],"budget_note":"","negatifs":[""]}`;
+{"observations":[{"titre":"","texte":""}],"negatifs":[""]}`;
 
 export async function redigerAudit({ donnees, timeoutMs = 20000 }) {
   const r = await appelClaude({ model: MODELE_COMPRENDRE, system: SYSTEME_REDIGER, user: JSON.stringify(donnees), maxTokens: 3000, timeoutMs });
   const str = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
-  const num = (v) => Math.max(0, Math.min(100000, Math.round(Number(v) || 0)));
   return {
     observations: (Array.isArray(r.observations) ? r.observations : []).slice(0, 7)
       .map((o) => ({ titre: str(o && o.titre, 90), texte: str(o && o.texte, 420) })).filter((o) => o.titre && o.texte),
-    budget: (Array.isArray(r.budget) ? r.budget : []).slice(0, 5)
-      .map((b) => ({ campagne: str(b && b.campagne, 90), min: num(b && b.min), max: num(b && b.max), saison: str(b && b.saison, 120) })).filter((b) => b.campagne && b.max),
-    budget_note: str(r.budget_note, 500),
     negatifs: (Array.isArray(r.negatifs) ? r.negatifs : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 15),
   };
 }

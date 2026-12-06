@@ -49,10 +49,6 @@ export function construireCourriel({ host, donnees, redac }) {
     h += h2("Ce que je remarque") + '<ul style="margin:0;padding-left:20px">' +
       redac.observations.slice(0, 4).map((o) => '<li style="font-size:14px;color:#1b2b38;margin:6px 0"><b>' + esc(o.titre) + "</b> " + esc(o.texte) + "</li>").join("") + "</ul>";
   }
-  if (redac && Array.isArray(redac.budget) && redac.budget.length) {
-    let tmin = 0, tmax = 0; redac.budget.forEach((b) => { tmin += Number(b.min) || 0; tmax += Number(b.max) || 0; });
-    h += h2("Budget indicatif") + '<p style="font-size:14px;color:#1b2b38;margin:0">Environ <b>' + nf.format(tmin) + " – " + nf.format(tmax) + " $ par mois</b> au total, à répartir selon la saison. Le détail par campagne est dans le rapport complet.</p>";
-  }
 
   const bouton = (href, txt, fond) => '<a href="' + href + '" style="display:inline-block;background:' + fond + ';color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 22px;border-radius:10px">' + txt + "</a>";
   const html = '<!doctype html><html lang="fr"><body style="margin:0;background:#eef1f4;font-family:Arial,Helvetica,sans-serif">' +
@@ -66,7 +62,7 @@ export function construireCourriel({ host, donnees, redac }) {
     '<p style="margin:28px 0 8px;text-align:center">' + bouton(lien, "Voir le rapport complet", ORANGE) + "</p>" +
     '<div style="margin-top:26px;padding:16px;background:#fdf0e8;border-left:4px solid ' + ORANGE + ';border-radius:8px;font-size:14px;color:#1b2b38">' +
     "<b>Transformer ce potentiel en demandes ?</b><br>On regarde ensemble votre compte Google Ads et votre site, et on vous dit honnêtement ce qui rapporterait le plus. 30 minutes, sans engagement.<br><br>" + bouton(RDV, "Réserver un appel", NAVY) + "</div>" +
-    '<p style="margin:24px 0 0;font-size:12px;color:' + GRIS + '">Les volumes sont des moyennes arrondies de Google Keyword Planner sur 12 mois, au Québec. Les coûts et les budgets sont des estimations.</p>' +
+    '<p style="margin:24px 0 0;font-size:12px;color:' + GRIS + '">Les volumes sont des moyennes arrondies de Google Keyword Planner sur 12 mois, au Québec. Les coûts sont des estimations.</p>' +
     "</td></tr>" +
     '<tr><td style="padding:16px 24px;border-top:1px solid ' + BORD + ';font-size:12px;color:' + GRIS + '">Expert 360 · <a href="https://expert-360.ca" style="color:' + GRIS + '">expert-360.ca</a><br>Vous recevez ce courriel parce que vous avez demandé ce rapport sur expert-360.ca. <a href="https://expert-360.ca/confidentialite" style="color:' + GRIS + '">Confidentialité</a></td></tr>' +
     "</table></td></tr></table></body></html>";

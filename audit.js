@@ -26,27 +26,38 @@
   // (sans jamais atteindre 100 % avant la fin réelle), et les étapes suivantes s'allument pendant l'analyse.
   function progression() {
     var items = progress.querySelectorAll('.steps li'), fill = $('pbar-fill');
-    var etape = 0, pct = 4, cible = 18, fini = false, tEtape = null, tBarre = null;
+    var dernier = items.length - 1;
+    var etape = 0, pct = 4, cible = 18, fini = false, minuteries = [], tBarre = null;
     function montrer() {
       items.forEach(function (li, k) { li.className = k < etape ? 'done' : (k === etape ? 'active' : ''); });
       fill.style.width = Math.round(pct) + '%';
     }
-    function avancerEtape() {
-      if (fini) return;
-      if (etape < items.length - 2) { etape++; montrer(); }
-      tEtape = setTimeout(avancerEtape, 3500);
+    // Rythme : les 3 premières étapes s'allument vite (0 s, 1 s, 2 s), les suivantes sont plus lentes.
+    // La dernière s'allume seulement quand le vrai résultat arrive.
+    function planifier(k, delai, nouvelleCible) {
+      minuteries.push(setTimeout(function () {
+        if (fini) return;
+        etape = Math.min(k, dernier - 1); if (nouvelleCible) cible = nouvelleCible; montrer();
+      }, delai));
     }
     montrer();
+    planifier(1, 1000, 26);
+    planifier(2, 2000, 34); minuteries.push(setTimeout(function () { if (!fini) { pct = Math.max(pct, 30); montrer(); } }, 2000));
+    planifier(3, 10000, 62);
+    planifier(4, 20000, 85);
     tBarre = setInterval(function () { if (fini) return; pct += (cible - pct) * 0.05 + 0.05; fill.style.width = Math.round(pct) + '%'; }, 300);
+    function arreter() { fini = true; minuteries.forEach(clearTimeout); clearInterval(tBarre); }
     return {
-      // Phase 2 : le métier est compris, l'analyse des recherches commence.
-      analyse: function () { if (fini) return; etape = 1; cible = 92; montrer(); clearTimeout(tEtape); tEtape = setTimeout(avancerEtape, 3500); },
+      analyse: function () {},
       fin: function () {
-        fini = true; clearTimeout(tEtape); clearInterval(tBarre);
-        items.forEach(function (li) { li.className = 'done'; }); fill.style.width = '100%';
-        return wait(450);
+        if (fini) return wait(0);
+        arreter(); etape = dernier; pct = 96; montrer();
+        return wait(700).then(function () {
+          items.forEach(function (li) { li.className = 'done'; }); fill.style.width = '100%';
+          return wait(350);
+        });
       },
-      stop: function () { fini = true; clearTimeout(tEtape); clearInterval(tBarre); }
+      stop: arreter
     };
   }
 
@@ -417,7 +428,7 @@
   function chiffresPourRedaction() {
     var r = data.rapport, ia = data.ia;
     return { total: data.apercu.recherchesMois, cpcMoyen: data.apercu.cpcMoyen, concurrence: data.apercu.concurrence, services: ia.services, motsCles: r.motsCles,
-      ecartes: ia.ecartes, moisFort: r.moisFort, moisFaible: r.moisFaible, regions: data.regions, concurrents: r.concurrents, marque: r.recherchesMarque };
+      ecartes: ia.ecartes, moisFort: r.moisFort, moisFaible: r.moisFaible, regions: data.regions, marque: r.recherchesMarque };
   }
   async function lancerRedaction() {
     if (redac || redacEnCours || !data || !data.ia) return;
@@ -482,36 +493,28 @@
       '</div><p class="ria-note">Pic en ' + esc(r.moisFort.replace(/\.$/, '')) + ', creux en ' + esc(r.moisFaible.replace(/\.$/, '')) + '. Le budget doit suivre cette courbe.</p></div>' +
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
     h += barre();
-    // 05 à 08 : rapport complet
+    // 05 · Ce que je remarque (après le courriel)
     if (!unlocked) {
-      h += sec('05', 'Concurrents', verrou('Qui capte les recherches de votre secteur, et sur quels mots-clés.'));
-      h += sec('06', 'Ce que je remarque', verrou('Les observations et recommandations pour votre compte.'));
-      h += sec('07', 'Budget indicatif', verrou('Le budget conseillé par campagne, avec l’ajustement saisonnier.'));
+      h += sec('05', 'Ce que je remarque', verrou('Les observations et recommandations pour votre compte.'));
+    } else if (!redac) {
+      h += sec('05', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
+    } else if (redac.erreur) {
+      h += sec('05', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
     } else {
-      var cs = r.concurrents || [];
-      h += sec('05', 'Concurrents', '<div class="ria-card">' + (cs.length ? '<table><tr><th>Concurrent</th><th>Recherche principale</th><th class="n">Recherches de leur nom par mois</th></tr>' +
-        cs.map(function (c) { return '<tr><td><b>' + esc(c.nom) + '</b></td><td>' + esc(c.motCle) + '</td><td class="n">' + nf.format(c.recherches) + '</td></tr>'; }).join('') + '</table>' : '<p>Google ne montre pas de concurrent direct par nom de marque pour ces recherches. Cela ne veut pas dire que personne ne se bat pour elles : les annonces réellement affichées dans votre région se regardent dans l’audit complet.</p>') +
-        (p.concurrents_attendus ? '<p class="ria-note">Concurrents directs à surveiller : ' + esc(p.concurrents_attendus) + '. Leurs annonces actives se vérifient dans le Centre de transparence des annonces de Google.</p>' : '') + '</div>');
-      if (!redac) {
-        h += sec('06', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
-        h += sec('07', 'Budget indicatif', '<div class="ria-card"><p class="ria-note">Calcul en cours…</p></div>');
-      } else if (redac.erreur) {
-        h += sec('06', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
-      } else {
-        h += sec('06', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
-          (redac.negatifs.length ? '<li><b>Mots-clés négatifs dès le départ :</b> ' + esc(redac.negatifs.join(', ')) + '.</li>' : '') + '</ul></div>');
-        var tmin = 0, tmax = 0; redac.budget.forEach(function (b) { tmin += b.min; tmax += b.max; });
-        h += sec('07', 'Budget indicatif', '<div class="ria-card"><table><tr><th>Campagne</th><th class="n">Budget par mois</th><th>Ajustement saisonnier</th></tr>' +
-          redac.budget.map(function (b) { return '<tr><td>' + esc(b.campagne) + '</td><td class="n">' + nf.format(b.min) + ' – ' + nf.format(b.max) + ' $</td><td>' + esc(b.saison) + '</td></tr>'; }).join('') +
-          '<tr><td><b>Total</b></td><td class="n"><b>≈ ' + nf.format(tmin) + ' – ' + nf.format(tmax) + ' $</b></td><td></td></tr></table>' +
-          (redac.budget_note ? '<p class="ria-note">' + esc(redac.budget_note) + '</p>' : '') + '</div>');
-      }
+      h += sec('05', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
+        ((redac.negatifs || []).length ? '<li><b>Mots-clés négatifs dès le départ :</b> ' + esc(redac.negatifs.join(', ')) + '.</li>' : '') + '</ul></div>');
     }
-    // 08 · Méthode et limites
+    // 06 · Pour aller plus loin : ce qui se traite ensemble, pas dans le rapport en ligne
+    h += sec('06', 'Pour aller plus loin', '<div class="ria-card ria-call"><p><b>Deux sujets se traitent ensemble, lors d’un appel de 30 minutes :</b></p>' +
+      '<ul><li><b>Vos vrais concurrents sur Google</b> : qui s’affiche sur vos recherches, avec quelles annonces, et où ils sont faibles.</li>' +
+      '<li><b>Le budget et les campagnes à prévoir</b> : combien investir, comment le répartir par service et suivre la saison.</li></ul>' +
+      '<p><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel de 30 minutes</a></p>' +
+      '<p class="ria-note">Sans engagement. On approfondit l’audit avec vous.</p></div>');
+    // 07 · Méthode et limites
     var en = (a.langues || {}).en;
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
-    h += sec('08', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services ont été gardées.</p>' +
-      '<p><b>Limites :</b> les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec. Les coûts par clic sont des fourchettes pour une annonce en haut de page. ' + (en ? 'Les recherches en anglais sont incluses. ' : 'Les recherches en anglais ne sont pas incluses. ') + 'L’historique Google Ads de l’entreprise, s’il existe, n’a pas été consulté. Les budgets sont des estimations à valider avec les vraies données de conversion.</p></div>');
+    h += sec('07', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services ont été gardées.</p>' +
+      '<p><b>Limites :</b> les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec. Les coûts par clic sont des fourchettes pour une annonce en haut de page. ' + (en ? 'Les recherches en anglais sont incluses. ' : 'Les recherches en anglais ne sont pas incluses. ') + 'L’historique Google Ads de l’entreprise, s’il existe, n’a pas été consulté.</p></div>');
     h += barre();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
     box.innerHTML = h;

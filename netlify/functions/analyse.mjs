@@ -269,6 +269,16 @@ function pertinent(texte, { fortes, faibles }) {
   const mots = norm(texte).split(/[^a-z0-9]+/).filter((w) => w.length >= 4).map((w) => w.slice(0, 6));
   return { fort: mots.some((r) => fortes.has(r)), faible: mots.some((r) => faibles.has(r)) };
 }
+// Ce qu'on ne donne pas dans le rapport en ligne : les concurrents nommés, les scénarios de budget et les clics estimés.
+// Ces éléments sont réservés à l'appel avec Expert 360. Ils sont retirés de toute réponse envoyée au navigateur,
+// y compris pour les analyses déjà gardées en mémoire.
+function epurer(d) {
+  const { scenarios, ...reste } = d;
+  const apercu = { ...(d.apercu || {}) }; delete apercu.concurrents;
+  const rapport = { ...(d.rapport || {}) }; delete rapport.concurrents; delete rapport.budgetIndicatif; delete rapport.clicsEstimes;
+  return { ...reste, apercu, rapport, scenarios: [] };
+}
+
 // Organismes et sites qui ne sont pas des concurrents.
 const PAS_CONCURRENT = /^(environnement canada|gouvernement|gouv|ministere|ville de|meteomedia|meteo|wikipedia|google|youtube|facebook|instagram|kijiji|indeed|jobboom|revenu quebec|service canada|statistique canada|canada|quebec|montreal|radio canada|la presse|le devoir|tva)/;
 
@@ -289,7 +299,7 @@ export default async (req) => {
   const cle = cleDomaine("analyse", site.host);
   if (profil && body.fresh !== true) {
     const memo = await lire(cle);
-    if (memo && memo.donnees && memo.donnees.apercu) return json({ ...memo.donnees, cache: memo.t });
+    if (memo && memo.donnees && memo.donnees.apercu) return json({ ...epurer(memo.donnees), cache: memo.t });
   }
 
   // 1. Le métier : ce que le site vend, lu dans son titre, sa description, ses titres et son menu.
@@ -655,7 +665,7 @@ export default async (req) => {
   };
   // On ne garde en mémoire que les analyses complètes (profil + tri réussis).
   if (profil && ia && ia.tri) await ecrire(cle, reponse);
-  return json(reponse);
+  return json(epurer(reponse));
 };
 
 export const config = { path: "/api/analyse" };

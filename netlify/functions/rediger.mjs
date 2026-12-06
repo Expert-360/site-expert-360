@@ -1,5 +1,6 @@
-// Audit Google Ads — étape 3 : rédiger « Ce que je remarque » et « Budget indicatif » avec Claude.
-// POST /api/rediger  { profil, chiffres }  →  { observations, budget, budget_note, negatifs }
+// Audit Google Ads — étape 3 : rédiger « Ce que je remarque » avec Claude.
+// POST /api/rediger  { profil, chiffres }  →  { observations, negatifs }
+// Le budget et les concurrents ne sont plus fournis : ils sont réservés à l'appel avec Expert 360.
 import { profilValide, redigerAudit, iaDisponible } from "../lib/ia.mjs";
 import { lire, ecrire, cleDomaine } from "../lib/cache.mjs";
 
@@ -30,7 +31,6 @@ export default async (req) => {
       recherchesEcartees: (Array.isArray(c.ecartes) ? c.ecartes : []).slice(0, 6).map((k) => ({ mot: t(k.mot), volume: n(k.volume) })),
       moisFort: t(c.moisFort, 10), moisFaible: t(c.moisFaible, 10),
       regions: (Array.isArray(c.regions) ? c.regions : []).slice(0, 6).map((r) => ({ ville: t(r.ville, 40), recherches: n(r.recherches) })),
-      concurrents: (Array.isArray(c.concurrents) ? c.concurrents : []).slice(0, 6).map((x) => ({ nom: t(x.nom, 60), recherches: n(x.recherches) })),
       recherchesSurLaMarque: n(c.marque),
     },
   };
@@ -39,7 +39,8 @@ export default async (req) => {
   const cle = /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ? cleDomaine("redac", host) : null;
   if (cle && body.fresh !== true) {
     const memo = await lire(cle);
-    if (memo && memo.donnees && memo.donnees.observations) return json({ ...memo.donnees, cache: memo.t });
+    // Les anciennes entrées en mémoire contiennent encore un budget : on ne le renvoie jamais.
+    if (memo && memo.donnees && memo.donnees.observations) return json({ observations: memo.donnees.observations, negatifs: memo.donnees.negatifs || [], cache: memo.t });
   }
   try {
     const rep = await redigerAudit({ donnees, timeoutMs: 22000 });
