@@ -22,20 +22,32 @@
 
   function showError(e, msg) { e.textContent = msg; e.hidden = !msg; }
 
-  function animateSteps() {
-    var items = progress.querySelectorAll('.steps li'), fill = $('pbar-fill'), i = 0;
-    items.forEach(function (li) { li.className = ''; });
-    fill.style.width = '0%';
-    return new Promise(function (resolve) {
-      (function next() {
-        if (i > 0) items[i - 1].className = 'done';
-        if (i === items.length) { fill.style.width = '100%'; return resolve(); }
-        items[i].className = 'active';
-        fill.style.width = Math.round(((i + 0.5) / items.length) * 100) + '%';
-        i++;
-        setTimeout(next, 1000);
-      })();
-    });
+  // Progression visible dès le clic : la première étape s'allume aussitôt, la barre avance en continu
+  // (sans jamais atteindre 100 % avant la fin réelle), et les étapes suivantes s'allument pendant l'analyse.
+  function progression() {
+    var items = progress.querySelectorAll('.steps li'), fill = $('pbar-fill');
+    var etape = 0, pct = 4, cible = 18, fini = false, tEtape = null, tBarre = null;
+    function montrer() {
+      items.forEach(function (li, k) { li.className = k < etape ? 'done' : (k === etape ? 'active' : ''); });
+      fill.style.width = Math.round(pct) + '%';
+    }
+    function avancerEtape() {
+      if (fini) return;
+      if (etape < items.length - 2) { etape++; montrer(); }
+      tEtape = setTimeout(avancerEtape, 3500);
+    }
+    montrer();
+    tBarre = setInterval(function () { if (fini) return; pct += (cible - pct) * 0.05 + 0.05; fill.style.width = Math.round(pct) + '%'; }, 300);
+    return {
+      // Phase 2 : le métier est compris, l'analyse des recherches commence.
+      analyse: function () { if (fini) return; etape = 1; cible = 92; montrer(); clearTimeout(tEtape); tEtape = setTimeout(avancerEtape, 3500); },
+      fin: function () {
+        fini = true; clearTimeout(tEtape); clearInterval(tBarre);
+        items.forEach(function (li) { li.className = 'done'; }); fill.style.width = '100%';
+        return wait(450);
+      },
+      stop: function () { fini = true; clearTimeout(tEtape); clearInterval(tBarre); }
+    };
   }
 
   var post = function (path, body) {
@@ -57,11 +69,13 @@
 
   async function lancer(url, metier) {
     lastUrl = url;
-    var btn = form.querySelector('button'); btn.disabled = true;
+    var btn = form.querySelector('button'), btnHtml = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span> Analyse en cours…';
     result.hidden = true; $('report').hidden = true; unlocked = false; $('unlock').classList.remove('done');
     $('unlock-fab').hidden = true; $('metier-form').hidden = true;
     $('p-site').textContent = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
     progress.hidden = false;
+    var prog = progression();
     progress.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       // Version avec Claude (?ia=1) : comprendre le métier d'abord, puis guider Keyword Planner.
@@ -69,8 +83,8 @@
       if (IA && !metier) {
         try { var c = await post('/api/comprendre', { url: url }); if (c.ok && c.j.profil) profil = c.j.profil; } catch (e) {}
       }
-      var out = await Promise.all([post('/api/analyse', { url: url, metier: metier, profil: profil }), animateSteps()]);
-      var res = out[0];
+      prog.analyse();
+      var res = await post('/api/analyse', { url: url, metier: metier, profil: profil });
       // Le tri IA a manqué de temps : on réessaie une fois plutôt que d'afficher un rapport dégradé.
       if (IA && profil && res.ok && res.j && !res.j.empty && !(res.j.ia && res.j.ia.tri)) {
         try { var res2 = await post('/api/analyse', { url: url, metier: metier, profil: profil }); if (res2.ok && res2.j && res2.j.ia && res2.j.ia.tri) res = res2; } catch (e) {}
@@ -83,7 +97,7 @@
       // Rapport complet : ouvert après le courriel. Sans courriel, le visiteur voit un aperçu.
       unlocked = depuisCourriel || courrielDonne;
       $('unlock').classList.add('done');
-      await wait(300);
+      await prog.fin();
       progress.hidden = true;
       render();
       result.hidden = false;
@@ -92,10 +106,11 @@
       if (!unlocked) lancerRedaction();
       result.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (ex) {
+      prog.stop();
       progress.hidden = true;
       showError(err, ex.message || "L'analyse n'a pas pu aboutir. Réessayez dans un instant.");
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } finally { btn.disabled = false; }
+    } finally { btn.disabled = false; btn.innerHTML = btnHtml; }
   }
 
   // Métier analysé : affiché en puces, corrigeable par le visiteur.
