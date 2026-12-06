@@ -517,7 +517,7 @@ export default async (req) => {
   for (const k of all) for (const n of k.brands) {
     if (isOwnName(n)) continue;
     for (const w of norm(n).split(/[^a-z0-9]+/)) {
-      if (w.length >= 4 && !/^\d+$/.test(w) && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.03) motsConcurrents.add(w);
+      if (w.length >= 4 && !/^\d+$/.test(w) && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.10) motsConcurrents.add(w);
     }
   }
   // Noms complets (« sun life », « la capitale », « bmo ») : on retire toute recherche qui les contient comme mots entiers.
@@ -525,7 +525,7 @@ export default async (req) => {
   for (const k of all) for (const n of k.brands) {
     if (isOwnName(n)) continue;
     const nn = norm(n).replace(/[^a-z0-9]+/g, " ").trim();
-    if (nn.length >= 3 && nn.split(" ").some((w) => w.length >= 3 && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.05)) nomsConcurrents.add(nn);
+    if (nn.length >= 3 && nn.split(" ").some((w) => w.length >= 3 && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.10)) nomsConcurrents.add(nn);
   }
   const contientNom = (kw, noms) => { const t = " " + norm(kw).replace(/[^a-z0-9]+/g, " ") + " "; return [...noms].some((n) => n.length >= 3 && t.includes(" " + n + " ")); };
   const isCompetitorSearch = (k) => k.brands.some((n) => !isOwnName(n) && (isRealBrand(n) || PAS_CONCURRENT.test(norm(n)))) ||
