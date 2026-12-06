@@ -520,8 +520,16 @@ export default async (req) => {
       if (w.length >= 4 && !/^\d+$/.test(w) && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.03) motsConcurrents.add(w);
     }
   }
+  // Noms complets (« sun life », « la capitale », « bmo ») : on retire toute recherche qui les contient comme mots entiers.
+  const nomsConcurrents = new Set();
+  for (const k of all) for (const n of k.brands) {
+    if (isOwnName(n)) continue;
+    const nn = norm(n).replace(/[^a-z0-9]+/g, " ").trim();
+    if (nn.length >= 3 && nn.split(" ").some((w) => w.length >= 3 && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.05)) nomsConcurrents.add(nn);
+  }
+  const contientNom = (kw, noms) => { const t = " " + norm(kw).replace(/[^a-z0-9]+/g, " ") + " "; return [...noms].some((n) => n.length >= 3 && t.includes(" " + n + " ")); };
   const isCompetitorSearch = (k) => k.brands.some((n) => !isOwnName(n) && (isRealBrand(n) || PAS_CONCURRENT.test(norm(n)))) ||
-    (!isBrand(k) && norm(k.keyword).split(/[^a-z0-9]+/).some((w) => motsConcurrents.has(w)));
+    (!isBrand(k) && (norm(k.keyword).split(/[^a-z0-9]+/).some((w) => motsConcurrents.has(w)) || contientNom(k.keyword, nomsConcurrents)));
   // Recherches de produits (ex. « boîte de déménagement ») : forte concurrence mais clic bon marché = commerce en ligne.
   const isProduct = (k) => k.compIndex !== null && k.compIndex >= 67 && ((k.high !== null && k.high < 3.5) || (k.low !== null && k.low < 0.6));
   // Intention d'achat : on écarte les mots génériques (« stratégie », « données ») et les recherches
@@ -552,6 +560,9 @@ export default async (req) => {
       if (restant < 2000) throw new Error("temps");
       if (!iaDisponible()) throw new Error("ia-indisponible");
       const tri = await trierMotsCles({ profil, mots: cands, marques: concurrents.slice(0, 40).map((c) => c.nom), timeoutMs: restant });
+      // Les concurrents reconnus par Claude : leurs noms ne comptent pas comme des recherches de services.
+      const nomsTri = [...tri.concurrents].map((x) => norm(x).replace(/[^a-z0-9]+/g, " ").trim()).filter((x) => x.length >= 3 && !isOwnName(x));
+      cands.forEach((k, i) => { if (tri.garder.has(i) && contientNom(k.keyword, nomsTri)) tri.garder.delete(i); });
       const ancien = new Set(market);
       const gardes = cands.filter((k, i) => tri.garder.has(i) || (tri.incertains.has(i) && ancien.has(k)));
       if (tri.incertains.size) ia.incertains = tri.incertains.size;
