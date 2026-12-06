@@ -4,6 +4,7 @@
 // (contacts par clic ≈ 5,5 %, CPC réel ≈ 4,60 à 5,10 $) et sur nos règles de gestion (15 à 30 conversions par mois pour Smart Bidding).
 
 export const HYPOTHESES = {
+  plafondsBudget: [2000, 4500, 9000], // $ par mois : un « Démarrage » reste à l'échelle d'une PME, même sur un très grand marché
   plancherBudget: 1000,            // $ par mois : en dessous, Smart Bidding n'apprend pas
   conversionsMin: 10,              // contacts par mois au palier de départ pour parler d'un bon départ (Google en demande 15 à 30 pour optimiser seul)
   budgetParCampagne: 500,          // $ par mois minimum pour nourrir une campagne
@@ -48,9 +49,9 @@ export function calculerStrategie(d) {
   // Budgets : part des recherches utiles captée × CTR × CPC, avec un plancher et un écart d'au moins 60 % entre paliers.
   const noms = ["Démarrage", "Croissance", "Agressif"];
   const bruts = H.partImpressions.map((s) => utile * s * ctr * cpc);
-  const b1 = arrondir(Math.max(H.plancherBudget, bruts[0]), 50);   // le plancher peut dépasser ce que le marché absorbe : géré plus bas
-  const b2 = arrondir(Math.max(bruts[1], b1 * 1.6), 50);
-  const b3 = arrondir(Math.max(bruts[2], b2 * 1.6), 50);
+  const b1 = arrondir(Math.min(Math.max(H.plancherBudget, bruts[0]), H.plafondsBudget[0]), 50);   // le plancher peut dépasser ce que le marché absorbe : géré plus bas
+  const b2 = arrondir(Math.min(Math.max(bruts[1], b1 * 1.6), H.plafondsBudget[1]), 50);
+  const b3 = arrondir(Math.min(Math.max(bruts[2], b2 * 1.6), H.plafondsBudget[2]), 50);
   let budgets = [b1, b2, b3];
   // Petit marché : le plancher ou l'écart entre paliers dépasse ce que les recherches peuvent absorber.
   // Les 3 paliers deviennent alors des parts de ce que le marché permet, pour rester distincts.
