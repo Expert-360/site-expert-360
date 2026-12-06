@@ -521,11 +521,14 @@ export default async (req) => {
     }
   }
   // Noms complets (« sun life », « la capitale », « bmo ») : on retire toute recherche qui les contient comme mots entiers.
+  const motsServices = new Set(profil ? norm([profil.metier, profil.secteur].concat((profil.services || []).map((x) => x.nom)).join(" ")).split(/[^a-z0-9]+/).filter((w) => w.length >= 3) : []);
   const nomsConcurrents = new Set();
   for (const k of all) for (const n of k.brands) {
     if (isOwnName(n)) continue;
     const nn = norm(n).replace(/[^a-z0-9]+/g, " ").trim();
-    if (nn.length >= 3 && nn.split(" ").some((w) => w.length >= 3 && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.05)) nomsConcurrents.add(nn);
+    // Un nom compte s'il contient un mot qui n'est ni un mot du vocabulaire courant ni un mot des services de l'entreprise
+    // (« beneva », « sun life »), même si ce nom revient dans beaucoup de recherches.
+    if (nn.length >= 3 && nn.split(" ").some((w) => w.length >= 3 && !GENERIC_STATIQUE.has(w) && !motsServices.has(w) && (freqMots.get(w) || 0) / all.length < (profil ? 0.4 : 0.05))) nomsConcurrents.add(nn);
   }
   const contientNom = (kw, noms) => { const t = " " + norm(kw).replace(/[^a-z0-9]+/g, " ") + " "; return [...noms].some((n) => n.length >= 3 && t.includes(" " + n + " ")); };
   const isCompetitorSearch = (k) => k.brands.some((n) => !isOwnName(n) && (isRealBrand(n) || PAS_CONCURRENT.test(norm(n)))) ||
