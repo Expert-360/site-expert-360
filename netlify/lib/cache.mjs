@@ -9,7 +9,8 @@ async function store() {
   if (magasin !== null) return magasin || null;
   try {
     const { getStore } = await import("@netlify/blobs");
-    magasin = getStore("audits");
+    // Lecture « forte » : sans elle, une analyse qu'on vient d'écrire peut rester introuvable pendant près d'une minute.
+    magasin = getStore({ name: "audits", consistency: "strong" });
   } catch (e) {
     console.error("cache:indisponible", String(e && e.message || e));
     magasin = false;

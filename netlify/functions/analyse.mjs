@@ -664,9 +664,8 @@ export default async (req) => {
     },
   };
   // On ne garde en mémoire que les analyses complètes (profil + tri réussis).
-  let ecriture = "non";
-  if (profil && ia && ia.tri) ecriture = (await ecrire(cle, reponse)) ? "ok" : "echec";
-  return Response.json(epurer(reponse), { headers: { "Cache-Control": "no-store", "X-Cache-Ecriture": ecriture } });
+  if (profil && ia && ia.tri) await ecrire(cle, reponse);
+  return json(epurer(reponse));
 };
 
 export const config = { path: "/api/analyse" };
