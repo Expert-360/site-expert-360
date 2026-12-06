@@ -505,8 +505,8 @@
     h += sec('06', 'Pour aller plus loin', '<div class="ria-card ria-call"><p><b>Deux sujets se traitent ensemble, lors d’un appel de 30 minutes :</b></p>' +
       '<ul><li><b>Vos vrais concurrents sur Google</b> : qui s’affiche sur vos recherches, avec quelles annonces, et où ils sont faibles.</li>' +
       '<li><b>Le budget et les campagnes à prévoir</b> : combien investir, comment le répartir par service et suivre la saison.</li></ul>' +
-      '<p><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel de 30 minutes</a></p>' +
-      '<p class="ria-note">Sans engagement. On approfondit l’audit avec vous.</p></div>');
+      '<p><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réservez un appel gratuit</a></p>' +
+      '</div>');
     // 07 · Méthode et limites
     var en = (a.langues || {}).en;
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
