@@ -114,7 +114,7 @@
       result.hidden = false;
       $('unlock-fab').hidden = true;
       // Recommandations préparées d'avance : le courriel les contiendra et le déblocage sera instantané.
-      if (!unlocked) lancerRedaction();
+      lancerRedaction();
       result.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (ex) {
       prog.stop();
@@ -480,11 +480,10 @@
         ia.ecartes.slice(0, 4).map(function (k) { return '« ' + esc(k.mot) + ' » (' + nf.format(k.volume) + ')'; }).join(', ') + '. Une campagne qui les inclurait gaspillerait une partie du budget.</div>' : ''));
     // 03 · Les recherches principales
     var max = Math.max.apply(null, kws.map(function (k) { return k.volume; }).concat([1]));
-    var vis = unlocked ? kws : kws.slice(0, 5);
+    var vis = kws;
     h += sec('03', 'Les recherches principales liées au métier', '<div class="ria-card"><table><tr><th>Recherche</th><th class="n">Volume</th><th class="ria-barcol"></th><th class="n">CPC (fourchette)</th><th>Concurrence</th></tr>' +
       vis.map(function (k) { return '<tr><td>' + esc(k.mot) + (k.langue === 'en' ? ' <span class="ria-en">EN</span>' : '') + '</td><td class="n">' + nf.format(k.volume) + '</td><td><div class="ria-bar" style="width:' + Math.max(2, Math.round(k.volume / max * 100)) + '%"></div></td><td class="n">' + cpcR(k) + '</td><td>' + tag(k.concurrence) + '</td></tr>'; }).join('') +
-      (unlocked ? '' : kws.slice(5, 10).map(function () { return '<tr class="ria-blur"><td>■■■■■■■■■■■■</td><td class="n">■■■</td><td></td><td class="n">■■■■■</td><td>■■■■</td></tr>'; }).join('')) + '</table>' +
-      (unlocked ? '' : '<p class="ria-note">' + (kws.length - 5) + ' autres recherches dans le rapport complet.</p>') + '</div>');
+      '</table></div>');
     // 04 · Saisonnalité et régions
     var ms = r.saisonnalite || [], mx = Math.max.apply(null, ms.map(function (m) { return m.recherches; }).concat([1]));
     var regs = (data.regions || []).slice(0, 6), rmax = regs.length ? regs[0].recherches : 1;
@@ -494,9 +493,7 @@
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
     h += barre();
     // 05 · Ce que je remarque (après le courriel)
-    if (!unlocked) {
-      h += sec('05', 'Ce que je remarque', verrou('Les observations et recommandations pour votre compte.'));
-    } else if (!redac) {
+    if (!redac) {
       h += sec('05', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
     } else if (redac.erreur) {
       h += sec('05', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
