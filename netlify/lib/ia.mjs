@@ -146,11 +146,12 @@ Test du même service : une recherche n'appartient à un service que si la perso
 Rejette toujours :
 - une recherche qui n'est qu'un lieu, une ville, un commerce ou un service public (ex. « Boucherville », « hôtel de ville », « hôtel », « restaurant ») : elle n'exprime aucun besoin lié aux services de l'entreprise ;
 - les produits vendus en magasin ou à faire soi-même, les homonymes et sens parasites, les recherches d'emploi, de définition ou de formation générale, les autres secteurs, les recherches trop vagues pour être liées au métier, les noms de marques ;
+- toute recherche qui contient le nom d'une AUTRE entreprise, même accompagné d'un service (ex. « assurance voyage beneva », « ma sun life assurance collective », « emma assurance vie », « assurance hypothécaire desjardins », « forage Nomdelentreprise ») : la personne cherche cette entreprise, pas un prestataire à choisir. Seul le nom de l'entreprise analysée est une recherche de marque à part ;
 - un terme large très recherché qui mélange surtout des intentions de bricolage ou d'achat de produit (ex. « pieux vissés » pour un patio, « vide sanitaire » pour l'isolation), sauf si la recherche précise le service de l'entreprise (ex. « pieux fondation maison »).
 Un mot ou une recherche en anglais se juge de la même façon qu'un mot français.
 On te donne aussi une liste de noms repérés par Google comme marques : indique lesquels sont de vrais concurrents (entreprises qui vendent le même service), et non des magasins, des organismes publics, des fabricants de produits ou des médias.
 Pour chaque recherche, dans l'ordre, donne le numéro du service de l'entreprise auquel elle correspond (services numérotés à partir de 0), ou -1 pour la rejeter.
-Pour chaque recherche gardée, donne aussi son intention : 2 = la personne veut clairement engager un prestataire ou acheter ce service (nomme le prestataire ou le service, prix, devis, « près de moi », ville, urgence) ; 1 = intérêt réel mais plus flou ou plus tôt dans la réflexion (terme général du domaine, question « comment », comparaison). Pour une recherche rejetée, mets 0. Ce critère est le même pour tous les métiers.
+Pour chaque recherche gardée, donne aussi son intention : 2 = la personne veut clairement acheter, souscrire ou demander un prix pour ce service (nomme le prestataire ou le service, prix, devis, « près de moi », ville, urgence) ; 1 = intérêt réel mais plus flou ou plus tôt dans la réflexion (terme général du domaine, question « comment », comparaison). Pour une recherche rejetée, mets 0. Ce critère est le même pour tous les métiers.
 Réponds uniquement avec ce JSON, sans aucune explication ni texte autour : {"s":[un nombre par recherche],"i":[un nombre 0, 1 ou 2 par recherche],"concurrents":["noms exacts"]}`;
 
 async function trierLot({ resume, mots, decalage, marques, timeoutMs }) {
@@ -208,21 +209,63 @@ Bonnes pratiques d'Expert 360 à appliquer :
 
 Règles d'écriture :
 - Chaque observation : un titre court en gras d'idée (champ "titre") et une ou deux phrases concrètes (champ "texte"), appuyées sur les chiffres fournis. Ton direct, professionnel, sans jargon inutile, sans promesse de résultat.
-- Pour chaque service, « volumeIntentionForte » est la part du volume où la personne veut clairement engager un prestataire. Si elle est bien inférieure au volume du service, dis-le : le potentiel réel est plus petit que le chiffre brut, et concentre-toi sur la part forte.
+- Pour chaque service, « volumeIntentionForte » est la part du volume où la personne veut clairement acheter, souscrire ou demander un prix. Si elle est bien inférieure au volume du service, dis-le : le potentiel réel est plus petit que le chiffre brut, et concentre-toi sur la part forte.
+- Chiffres : cite uniquement des chiffres présents dans les données, tels quels ou arrondis à la centaine. N'additionne rien, ne multiplie rien, ne déduis aucun chiffre. Les services à privilégier sont ceux dont « volumeIntentionForte » est le plus élevé, pas ceux dont le volume brut est le plus élevé.
 - N'invente aucun volume ni CPC : utilise seulement ceux fournis. Ne donne AUCUN montant de budget ni de prévision de clics, et ne nomme AUCUN concurrent : ces sujets sont réservés à l'appel avec Expert 360.
 - Ne recommande pas ce que l'entreprise a déjà (voir « déjà en place »).
-- 5 observations, chacune en 2 phrases au plus.
+- 5 observations, chacune en 2 phrases courtes au plus (300 caractères maximum), sans ellipse ni phrase coupée.
+- Ne cite le nom d'aucune autre entreprise, même en exemple.
 - Mots-clés négatifs : jamais un terme qui décrit un service de l'entreprise, ni une langue que le site sert (si le site a une version anglaise, n'exclus pas les recherches en anglais). 6 à 12 mots-clés négatifs. Inclure au départ les termes d'intention non commerciale (« gratuit », « free », « modèle », « template », « emploi », « cours »), sauf si l'entreprise les vend ; ils filtrent les recherches « gratuites » qui restent dans les volumes.
 
 Réponds uniquement en JSON, sans texte autour :
 {"observations":[{"titre":"","texte":""}],"negatifs":[""]}`;
 
+// Nombres de 3 chiffres ou plus cités dans un texte (« 52 630 », « 1 700 », « 2 000 »), hors années.
+function nombresCites(texte) {
+  const out = [];
+  for (const m of String(texte).matchAll(/\d{1,3}(?:[\s\u00a0\u202f]\d{3})+|\d{3,}/g)) {
+    const v = Number(m[0].replace(/[\s\u00a0\u202f]/g, ""));
+    if (v >= 100 && !(v >= 1900 && v <= 2100)) out.push(v);
+  }
+  return out;
+}
+// Un chiffre cité est accepté s'il figure dans les données, ou s'il en est un arrondi (écart de 6 % au plus).
+export function chiffresInventes(textes, donnees) {
+  const permis = nombresCites(JSON.stringify(donnees)).concat(
+    [...JSON.stringify(donnees).matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])).filter((v) => v >= 100));
+  const faux = [];
+  for (const t of textes) for (const v of nombresCites(t)) if (!permis.some((a) => Math.abs(a - v) <= a * 0.06)) faux.push(v);
+  return [...new Set(faux)];
+}
+// Garde des phrases entières : on coupe à la dernière fin de phrase avant la limite.
+function phrases(v, max) {
+  const t = String(v || "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max), i = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return i > 60 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, "") + "…";
+}
+
 export async function redigerAudit({ donnees, timeoutMs = 20000 }) {
-  const r = await appelClaude({ model: MODELE_COMPRENDRE, system: SYSTEME_REDIGER, user: JSON.stringify(donnees), maxTokens: 3000, timeoutMs });
+  const t0 = Date.now();
   const str = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
-  return {
+  const lire = (r) => ({
     observations: (Array.isArray(r.observations) ? r.observations : []).slice(0, 7)
-      .map((o) => ({ titre: str(o && o.titre, 90), texte: str(o && o.texte, 420) })).filter((o) => o.titre && o.texte),
+      .map((o) => ({ titre: str(o && o.titre, 90), texte: phrases(o && o.texte, 480) })).filter((o) => o.titre && o.texte),
     negatifs: (Array.isArray(r.negatifs) ? r.negatifs : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 15),
-  };
+  });
+  const user = JSON.stringify(donnees);
+  let rep = lire(await appelClaude({ model: MODELE_COMPRENDRE, system: SYSTEME_REDIGER, user, maxTokens: 3000, timeoutMs }));
+  let faux = chiffresInventes(rep.observations.map((o) => o.titre + " " + o.texte), donnees);
+  // Un chiffre qui ne vient pas des données : une seule nouvelle tentative, s'il reste du temps.
+  if (faux.length && timeoutMs - (Date.now() - t0) > 9000) {
+    try {
+      rep = lire(await appelClaude({ model: MODELE_COMPRENDRE, system: SYSTEME_REDIGER,
+        user: user + "\n\nCORRECTION : ta version précédente citait des chiffres absents des données (" + faux.join(", ") + "). Réécris en n'utilisant que les chiffres fournis.",
+        maxTokens: 3000, timeoutMs: timeoutMs - (Date.now() - t0) }));
+      faux = chiffresInventes(rep.observations.map((o) => o.titre + " " + o.texte), donnees);
+    } catch (e) { /* on garde la première version, filtrée ci-dessous */ }
+  }
+  // Ce qui cite encore un chiffre inventé est retiré : mieux vaut une observation de moins qu'un faux chiffre.
+  if (faux.length) rep.observations = rep.observations.filter((o) => !chiffresInventes([o.titre + " " + o.texte], donnees).length);
+  return rep;
 }

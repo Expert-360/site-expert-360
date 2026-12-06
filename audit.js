@@ -526,7 +526,7 @@
     if (aFort) s0 = services.slice().sort(function (x, y) { return (y.volumeIntentionForte || 0) - (x.volumeIntentionForte || 0); })[0];
     h += sec('02', 'Le marché sur Google', '<div class="ria-kpis">' +
       (aFort && fortSv > 0
-        ? '<div class="ria-kpi"><b>' + fourch(fortSv) + '</b><small>recherches par mois où la personne veut engager un prestataire, sur ' + fourch(totSv) + ' liées aux services</small></div>'
+        ? '<div class="ria-kpi"><b>' + fourch(fortSv) + '</b><small>recherches par mois où la personne veut acheter ou demander un prix, sur ' + fourch(totSv) + ' liées aux services</small></div>'
         : '<div class="ria-kpi"><b>' + fourch(a.recherchesMois) + '</b><small>recherches par mois réellement liées aux services</small></div>') +
       (s0 ? '<div class="ria-kpi"><b>' + fourch(aFort ? (s0.volumeIntentionForte || 0) : s0.volume) + '</b><small>pour « ' + esc(s0.nom) + ' », ' + (aFort ? 'le plus gros volume à forte intention' : 'le plus gros volume') + '</small></div>' : '') +
       '<div class="ria-kpi"><b>' + money(a.cpcMoyen) + '</b><small>coût par clic moyen, concurrence ' + esc(a.concurrence.toLowerCase()) + '</small></div>' +

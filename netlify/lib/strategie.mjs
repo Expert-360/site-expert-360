@@ -7,7 +7,8 @@ export const HYPOTHESES = {
   plafondsBudget: [2000, 4500, 9000], // $ par mois : un « Démarrage » reste à l'échelle d'une PME, même sur un très grand marché
   plancherBudget: 1000,            // $ par mois : en dessous, Smart Bidding n'apprend pas
   conversionsMin: 10,              // contacts par mois au palier de départ pour parler d'un bon départ (Google en demande 15 à 30 pour optimiser seul)
-  budgetParCampagne: 500,          // $ par mois minimum pour nourrir une campagne
+  budgetParCampagne: 500,          // $ par mois minimum pour nourrir une campagne (plancher)
+  joursCpc: 6,                     // budget quotidien d'une campagne : au moins 6 fois le CPC (Google conseille davantage), sinon trop peu de clics par jour pour apprendre
   ctr: { b2b: 0.05, b2c: 0.07 },   // part des impressions qui donnent un clic (hypothèse)
   partImpressions: [0.25, 0.45, 0.65],
   partIntentionFaible: 0.4,        // poids des recherches sans intention d'achat claire
@@ -17,6 +18,10 @@ export const HYPOTHESES = {
   tauxConv: { bon: [0.05, 0.07], moyen: [0.03, 0.05], faible: [0.02, 0.03] },
   facteurPalier: [1, 0.95, 0.9],   // les clics supplémentaires convertissent un peu moins bien
 };
+
+// Mots anglais : sert seulement quand l'analyse en mémoire ne sépare pas encore les langues par service.
+const MOTS_EN = new Set(["insurance", "travel", "health", "life", "term", "employee", "employees", "private", "medical", "critical", "illness", "coverage", "quote", "quotes", "cost", "best", "for", "the", "and", "of", "group", "benefits", "disability", "mortgage", "dental", "plan", "plans", "cheap", "online", "visitors", "cancer", "income", "protection"]);
+const estAnglais = (t) => String(t || "").toLowerCase().split(/[^a-zà-ÿ]+/).some((w) => MOTS_EN.has(w));
 
 const arrondir = (n, pas) => Math.max(pas, Math.round(n / pas) * pas);
 const R0 = (n) => Math.round(n);
@@ -69,24 +74,38 @@ export function calculerStrategie(d) {
     return { nom: noms[i], budget: b, clics: [R0(clicsBas), R0(clicsHaut)], leads: [lb, lh], cpl: [cplMin, cplMax], plafond: sature };
   });
 
-  // Architecture : une campagne par service d'au moins 100 recherches, les autres regroupés.
-  const grands = services.filter((s) => s.volume >= 100), petits = services.filter((s) => s.volume < 100);
-  const campagnes = grands.slice(0, 5).map((s) => ({
-    nom: s.nom, langue: "fr", volume: s.volume,
-    groupes: (s.recherches || []).slice(0, 4),
-    note: s.volumeIntentionForte && s.volumeIntentionForte < s.volume * 0.6 ? "Séparer les recherches d'achat (prix, soumission) des recherches d'information." : "",
+  // Architecture : une campagne par service d'au moins 100 recherches (en français), classées par intention d'achat,
+  // les autres regroupés. Les recherches en anglais ont leur propre campagne : jamais d'anglais dans une ligne « Français ».
+  const intention = (x) => (x.volumeIntentionForte || 0) || x.volume * 0.3;
+  const avecLangue = services.map((x) => {
+    const sait = typeof x.volumeFr === "number";
+    const exFr = sait ? (x.exemplesFr || []) : (x.recherches || []).filter((r) => !estAnglais(r));
+    const exEn = sait ? (x.exemplesEn || []) : (x.recherches || []).filter((r) => estAnglais(r));
+    // Volume français : mesuré si disponible, sinon on retire la part anglaise estimée à partir des exemples.
+    const volFr = sait ? x.volumeFr : (exEn.length && !exFr.length ? 0 : x.volume);
+    return { ...x, volFr, exFr, exEn, volEn: sait ? (x.volumeEn || 0) : 0 };
+  }).filter((x) => x.volFr > 0).sort((a, b) => intention(b) - intention(a));
+  const grands = avecLangue.filter((x) => x.volFr >= 100), petits = avecLangue.filter((x) => x.volFr < 100);
+  const campagnes = grands.slice(0, 5).map((x) => ({
+    nom: x.nom, langue: "fr", volume: x.volFr,
+    groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom],
+    note: x.volumeIntentionForte && x.volumeIntentionForte < x.volume * 0.6 ? "Séparer les recherches d'achat (prix, soumission) des recherches d'information." : "",
   }));
   const reste = grands.slice(5).concat(petits);
-  const volReste = reste.reduce((t, s) => t + s.volume, 0);
-  if (volReste >= 100) campagnes.push({ nom: "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((s) => s.nom), note: "" });
+  const volReste = reste.reduce((t, x) => t + x.volFr, 0);
+  if (volReste >= 100) campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), note: "" });
   const lg = d.apercu.langues || {};
   const total = (lg.fr || 0) + (lg.en || 0);
-  if ((lg.en || 0) >= 100 && total && lg.en / total >= 0.2) campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: lg.en, groupes: ["Mêmes services, annonces et page en anglais"], note: "" });
+  if ((lg.en || 0) >= 100 && total && lg.en / total >= 0.2) {
+    const exEn = [...new Set(services.flatMap((x) => (typeof x.volumeFr === "number" ? (x.exemplesEn || []) : (x.recherches || []).filter(estAnglais))))].slice(0, 4);
+    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: lg.en, groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
+  }
   if (((d.rapport && d.rapport.recherchesMarque) || 0) >= 30) campagnes.push({ nom: "Marque (protection)", langue: "fr", volume: d.rapport.recherchesMarque, groupes: ["Nom de l'entreprise"], note: "Petit budget, CPC plafonné." });
-  if (!campagnes.length) campagnes.push({ nom: p.metier || "Services", langue: "fr", volume: V, groupes: services.slice(0, 4).map((s) => s.nom), note: "" });
-  // Quelles campagnes à quel palier : une campagne par tranche de 500 $ par mois.
+  if (!campagnes.length) campagnes.push({ nom: p.metier || "Services", langue: "fr", volume: V, groupes: services.slice(0, 4).map((x) => x.nom), note: "" });
+  // Quelles campagnes à quel palier : selon le CPC (au moins 10 fois le CPC par jour et par campagne).
   const principales = campagnes.filter((c) => !/Marque/.test(c.nom));
-  const nb = (b) => Math.max(1, Math.floor(b / H.budgetParCampagne));
+  const parCampagne = Math.max(H.budgetParCampagne, cpc * H.joursCpc * 30);
+  const nb = (b) => Math.max(1, Math.floor(b / parCampagne));
   principales.forEach((c, i) => { c.palier = i < nb(budgets[0]) ? noms[0] : i < nb(budgets[1]) ? noms[1] : noms[2]; });
   campagnes.filter((c) => /Marque/.test(c.nom)).forEach((c) => { c.palier = noms[1]; });
   paliers.forEach((pl, i) => { pl.campagnes = campagnes.filter((c) => noms.indexOf(c.palier) <= i).length; });

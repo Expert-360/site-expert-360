@@ -2,6 +2,7 @@
 // POST /api/rediger  { profil, chiffres }  →  { observations, negatifs }
 // Le budget et les concurrents ne sont plus fournis : ils sont réservés à l'appel avec Expert 360.
 import { profilValide, redigerAudit, iaDisponible } from "../lib/ia.mjs";
+import { createHash } from "node:crypto";
 import { lire, ecrire, cleDomaine } from "../lib/cache.mjs";
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -36,15 +37,17 @@ export default async (req) => {
   };
   // Mêmes recommandations pour un même domaine pendant 30 jours (la rédaction doit rester comparable d'une visite à l'autre).
   const host = String(body.site || "").toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const sig = createHash("sha256").update(JSON.stringify(donnees)).digest("hex").slice(0, 16);
   const cle = /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ? cleDomaine("redac", host) : null;
   if (cle && body.fresh !== true) {
     const memo = await lire(cle);
-    // Les anciennes entrées en mémoire contiennent encore un budget : on ne le renvoie jamais.
-    if (memo && memo.donnees && memo.donnees.observations) return json({ observations: memo.donnees.observations, negatifs: memo.donnees.negatifs || [], cache: memo.t });
+    // La rédaction en mémoire n'est reprise que si elle a été écrite à partir des MÊMES chiffres (signature) :
+    // sinon l'analyse a changé depuis, et d'anciens chiffres se retrouveraient dans le rapport.
+    if (memo && memo.donnees && memo.donnees.observations && memo.donnees.sig === sig) return json({ observations: memo.donnees.observations, negatifs: memo.donnees.negatifs || [], cache: memo.t });
   }
   try {
     const rep = await redigerAudit({ donnees, timeoutMs: 22000 });
-    if (cle && rep.observations.length) await ecrire(cle, rep);
+    if (cle && rep.observations.length) await ecrire(cle, { ...rep, sig });
     return json(rep);
   } catch (e) {
     console.error("rediger", String(e.message || e));

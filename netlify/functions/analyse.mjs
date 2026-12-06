@@ -183,6 +183,22 @@ async function volumesParVille(token, keywords) {
 }
 
 
+// Recherches sur le NOM du prospect : Keyword Planner ne les montre pas quand on part des services, on les demande donc directement.
+async function volumeMarque(token, noms) {
+  const cid = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
+  const keywords = [...new Set(noms.map((x) => String(x || "").trim().toLowerCase()).filter((x) => x.length >= 3))].slice(0, 5);
+  if (!keywords.length) return 0;
+  const r = await fetch(`${API}/customers/${cid}:generateKeywordHistoricalMetrics`, {
+    method: "POST",
+    headers: adsHeaders(token),
+    body: JSON.stringify({ keywords, geoTargetConstants: [GEO_QUEBEC], keywordPlanNetwork: "GOOGLE_SEARCH" }),
+  });
+  if (!r.ok) throw new Error("marque:" + r.status);
+  const j = await r.json();
+  // Le plus fort des noms (ils se recoupent : on ne les additionne pas).
+  return (j.results || []).reduce((m, x) => Math.max(m, Number(x.keywordMetrics?.avgMonthlySearches || 0)), 0);
+}
+
 // Part mobile / ordinateur / tablette sur les recherches principales du secteur.
 async function appareils(token, keywords) {
   const cid = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
@@ -460,6 +476,7 @@ export default async (req) => {
   for (const k of all) {
     for (const g of k.generic) for (const w of norm(g).split(/[^a-z0-9]+/)) if (w) GENERIC.add(w);
   }
+  const GENERIC_STATIQUE = new Set(GENERIC);   // sans les mots « qui reviennent » : une marque non annotée en fait partie
   // Un mot qui revient dans au moins 2 recherches sans marque est un mot du secteur, pas un nom.
   const nonBrandFreq = new Map();
   for (const k of all) {
@@ -492,7 +509,19 @@ export default async (req) => {
 
   const brand = all.filter(isBrand);
   // Le marché exclut votre marque et les recherches sur le nom d'un concurrent.
-  const isCompetitorSearch = (k) => k.brands.some((n) => !isOwnName(n) && (isRealBrand(n) || PAS_CONCURRENT.test(norm(n))));
+  // Noms d'entreprises repérés par Google dans certaines recherches : on retire aussi les recherches où ce nom revient SANS
+  // l'annotation de Google (ex. « assurance voyage beneva »). Seuls les mots rares du secteur comptent comme noms.
+  const freqMots = new Map();
+  for (const k of all) for (const w of new Set(norm(k.keyword).split(/[^a-z0-9]+/))) if (w) freqMots.set(w, (freqMots.get(w) || 0) + 1);
+  const motsConcurrents = new Set();
+  for (const k of all) for (const n of k.brands) {
+    if (isOwnName(n)) continue;
+    for (const w of norm(n).split(/[^a-z0-9]+/)) {
+      if (w.length >= 4 && !/^\d+$/.test(w) && !GENERIC_STATIQUE.has(w) && (freqMots.get(w) || 0) / all.length < 0.03) motsConcurrents.add(w);
+    }
+  }
+  const isCompetitorSearch = (k) => k.brands.some((n) => !isOwnName(n) && (isRealBrand(n) || PAS_CONCURRENT.test(norm(n)))) ||
+    (!isBrand(k) && norm(k.keyword).split(/[^a-z0-9]+/).some((w) => motsConcurrents.has(w)));
   // Recherches de produits (ex. « boîte de déménagement ») : forte concurrence mais clic bon marché = commerce en ligne.
   const isProduct = (k) => k.compIndex !== null && k.compIndex >= 67 && ((k.high !== null && k.high < 3.5) || (k.low !== null && k.low < 0.6));
   // Intention d'achat : on écarte les mots génériques (« stratégie », « données ») et les recherches
@@ -537,7 +566,10 @@ export default async (req) => {
         ia.services = profil.services.map((sv, n) => {
           const ks = cands.filter((k, i) => tri.garder.has(i) && tri.service.get(i) === n).sort((x, y) => y.volume - x.volume);
           const idx = (k) => cands.indexOf(k);
-          return { nom: sv.nom, volume: ks.reduce((t, k) => t + k.volume, 0), volumeIntentionForte: ks.filter((k) => tri.intention.get(idx(k)) === 2).reduce((t, k) => t + k.volume, 0), recherches: ks.slice(0, 4).map((k) => k.keyword) };
+          return { nom: sv.nom, volume: ks.reduce((t, k) => t + k.volume, 0), volumeIntentionForte: ks.filter((k) => tri.intention.get(idx(k)) === 2).reduce((t, k) => t + k.volume, 0), recherches: ks.slice(0, 4).map((k) => k.keyword),
+            // Langue : permet de ne pas mélanger anglais et français dans une même campagne.
+            volumeFr: ks.filter((k) => k.lang !== "en").reduce((t, k) => t + k.volume, 0), volumeEn: ks.filter((k) => k.lang === "en").reduce((t, k) => t + k.volume, 0),
+            exemplesFr: ks.filter((k) => k.lang !== "en").slice(0, 4).map((k) => k.keyword), exemplesEn: ks.filter((k) => k.lang === "en").slice(0, 4).map((k) => k.keyword) };
         }).filter((x) => x.volume > 0).sort((x, y) => y.volume - x.volume);
         const horsSujet = cands.filter((k) => !gardes.includes(k)).concat(filtre.ecartes);
         ia.rejetes += filtre.ecartes.length;
@@ -619,15 +651,18 @@ export default async (req) => {
   };
   const kwPrev = top.filter((k) => k.low !== null).slice(0, 20).map((k) => k.keyword);
 
-  const [regRes, devRes, ...prevRes] = await Promise.allSettled([
+  const [regRes, devRes, marqRes, ...prevRes] = await Promise.allSettled([
     volumesParVille(token, top.slice(0, 20).map((k) => k.keyword)),
     appareils(token, top.slice(0, 20).map((k) => k.keyword)),
-    ...budgets.map((b) => prevision(token, kwPrev, b)),
+    volumeMarque(token, [profil && profil.entreprise, hostToken, site.host.replace(/^www\./, "")]),
+    // Les scénarios de budget ne sont plus affichés (la stratégie les remplace) : on ne demande plus les prévisions à Google.
   ]);
   const regions = regRes.status === "fulfilled" ? regRes.value : [];
   if (regRes.status === "rejected") console.error("analyse:regions", site.host, String(regRes.reason?.message || regRes.reason));
   const devices = devRes.status === "fulfilled" ? devRes.value : [];
   if (devRes.status === "rejected") console.error("analyse:devices", site.host, String(devRes.reason?.message || devRes.reason));
+  const volMarque = marqRes.status === "fulfilled" ? marqRes.value : 0;
+  if (marqRes.status === "rejected") console.error("analyse:marque", site.host, String(marqRes.reason?.message || marqRes.reason));
   const scenarios = prevRes.map((p, i) => {
     if (p.status === "fulfilled") return p.value;
     console.error("analyse:forecast", site.host, String(p.reason?.message || p.reason));
@@ -655,7 +690,7 @@ export default async (req) => {
     graphes: { intentions, concurrence: compMix, cpc: cpcMix, appareils: devices },
     scenarios,
     rapport: {
-      recherchesMarque: brand.reduce((s, k) => s + k.volume, 0),
+      recherchesMarque: Math.max(brand.reduce((s, k) => s + k.volume, 0), volMarque),
       motsCles: top.slice(0, 15).map(fmtK),
       opportunites,
       concurrents,

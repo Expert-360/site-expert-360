@@ -30,7 +30,7 @@ export function construireCourriel({ host, donnees, redac }) {
   const kpi = (val, txt) => '<td style="width:33%;padding:12px;background:#f6f8fa;border-radius:10px;vertical-align:top"><div style="font-size:21px;font-weight:700;color:' + NAVY + '">' + val + '</div><div style="font-size:12px;color:' + GRIS + ';margin-top:4px">' + txt + "</div></td>";
   let h = "";
   h += '<table role="presentation" width="100%" cellspacing="8" cellpadding="0" style="border-collapse:separate"><tr>' +
-    kpi(aFort && fortSv > 0 ? fourch(fortSv) : fourch(a.recherchesMois), aFort && fortSv > 0 ? "recherches par mois où la personne veut engager un prestataire (sur " + fourch(totSv) + " liées aux services)" : "recherches par mois liées à vos services") +
+    kpi(aFort && fortSv > 0 ? fourch(fortSv) : fourch(a.recherchesMois), aFort && fortSv > 0 ? "recherches par mois où la personne veut acheter ou demander un prix (sur " + fourch(totSv) + " liées aux services)" : "recherches par mois liées à vos services") +
     kpi(argent(a.cpcMoyen), "coût par clic moyen") +
     kpi(esc(a.concurrence || "—"), "niveau de concurrence") + "</tr></table>";
 
