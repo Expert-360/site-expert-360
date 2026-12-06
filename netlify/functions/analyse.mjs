@@ -7,6 +7,7 @@ import { lirePage, extraireMetier, liensServices, lienAnglais, NEGATIFS, MOTS_LA
 import { profilValide, trierMotsCles, iaDisponible } from "../lib/ia.mjs";
 import { filtreSansIA } from "../lib/filtre.mjs";
 import { lire, ecrire, cleDomaine } from "../lib/cache.mjs";
+import { calculerStrategie } from "../lib/strategie.mjs";
 
 const API = "https://googleads.googleapis.com/v24";
 const GEO_QUEBEC = "geoTargetConstants/20123";
@@ -276,7 +277,10 @@ function epurer(d) {
   const { scenarios, ...reste } = d;
   const apercu = { ...(d.apercu || {}) }; delete apercu.concurrents;
   const rapport = { ...(d.rapport || {}) }; delete rapport.concurrents; delete rapport.budgetIndicatif; delete rapport.clicsEstimes;
-  return { ...reste, apercu, rapport, scenarios: [] };
+  // Stratégie recommandée : calculée à la volée (instantané), donc aussi pour les analyses déjà gardées en mémoire.
+  let strategie = null;
+  try { strategie = calculerStrategie(d); } catch (e) { console.error("analyse:strategie", String(e && e.message || e)); }
+  return { ...reste, apercu, rapport, scenarios: [], strategie };
 }
 
 // Organismes et sites qui ne sont pas des concurrents.

@@ -442,13 +442,70 @@
   }
   // Boutons « Recevoir par courriel » et « Enregistrer en PDF » : en haut, au milieu et en bas du rapport.
   function barre() {
-    if (!unlocked) return '<div class="ria-actions"><button type="button" class="btn btn-orange btn-sm ria-mail">🔒 Recevoir le rapport complet par courriel</button></div>';
     return '<div class="ria-actions"><button type="button" class="btn btn-orange btn-sm ria-pdf">⬇ Enregistrer en PDF</button>' +
       '<button type="button" class="btn btn-outline btn-sm ria-mail">✉ Me l\'envoyer par courriel</button></div>';
   }
   function enteteImpression() {
     var d = new Date(data.cache || Date.now()).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
     return '<div class="print-only"><b>Expert 360</b> · expert-360.ca · Rapport Google Ads : ' + esc(data.site) + ' · ' + esc(d) + '</div>';
+  }
+  // ===== Stratégie recommandée =====
+  function plage(a, b, suffixe) { suffixe = suffixe || ''; return (a === b ? nf.format(a) : nf.format(a) + ' à ' + nf.format(b)) + suffixe; }
+  function strategieHtml(st) {
+    if (!st) return '';
+    var v = st.verdict, hy = st.hypotheses || {};
+    var h = '<div class="ria-card ria-feu ria-feu-' + esc(v.feu) + '"><p class="ria-feu-titre">' + esc(v.titre) + '</p><ul>' +
+      v.raisons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
+    var camps = (st.architecture && st.architecture.campagnes) || [];
+    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches / mois</th><th>Groupes d’annonces</th><th>Lancement</th></tr>' +
+      camps.map(function (c) {
+        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td><td>' + esc(c.palier || '') + '</td></tr>';
+      }).join('') + '</table></div>';
+    var pal = '<div class="ria-paliers">' + st.paliers.map(function (p, i) {
+      return '<div class="ria-palier' + (i === 1 ? ' ria-palier-mid' : '') + '"><span class="ria-palier-nom">' + esc(p.nom) + '</span>' +
+        '<b class="ria-palier-budget">' + nf.format(p.budget) + ' $<small> / mois</small></b>' +
+        '<ul><li><b>' + plage(p.clics[0], p.clics[1]) + '</b> clics qualifiés</li>' +
+        '<li><b>' + plage(p.leads[0], p.leads[1]) + '</b> contacts (formulaires et appels)</li>' +
+        '<li>Coût par contact : <b>' + (p.cpl[0] && p.cpl[1] ? plage(p.cpl[0], p.cpl[1], ' $') : '–') + '</b></li>' +
+        '<li class="ria-note">' + p.campagnes + ' campagne' + (p.campagnes > 1 ? 's' : '') + '</li></ul>' +
+        (p.plafond ? '<p class="ria-note">Le marché est presque couvert : dépenser plus ne donnerait pas beaucoup plus de clics.</p>' : '') + '</div>';
+    }).join('') + '</div>';
+    var tc = hy.tauxConv || [0, 0];
+    var hyp = '<p class="ria-note">Hypothèses de calcul : CPC moyen ' + String(hy.cpc).replace('.', ',') + ' $ (± ' + Math.round((hy.margeCpc || 0.1) * 100) + ' %), ' + Math.round((hy.ctr || 0) * 100) + ' % des affichages cliqués, ' +
+      Math.round(tc[0] * 100) + ' à ' + Math.round(tc[1] * 100) + ' % des clics qui deviennent un contact, 1 contact sur ' + Math.round(1 / (hy.closing || 0.2)) + ' qui devient client. Ce sont des estimations prudentes, pas des promesses : elles se précisent avec les vraies données de votre compte.</p>';
+    return sec('06', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
+      '<h4 class="ria-h4">Architecture recommandée</h4>' + arch +
+      '<h4 class="ria-h4">Trois paliers de budget</h4>' + pal + hyp);
+  }
+  // Fin du rapport : deux actions simples, courriel et réservation.
+  function finHtml() {
+    var mail = courrielDonne
+      ? '<p class="ria-ok">✓ Rapport envoyé à ' + esc(dernierCourriel) + '. S’il n’arrive pas dans quelques minutes, vérifiez vos courriels indésirables.</p>'
+      : '<form class="ria-inline-mail" novalidate><label for="ria-inline-email"><b>Recevez ce rapport par courriel</b></label>' +
+        '<div class="ria-inline-row"><input id="ria-inline-email" class="ria-inline-email" type="email" autocomplete="email" placeholder="nom@entreprise.ca" required>' +
+        '<input type="text" class="ria-hp" name="bot" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<button type="submit" class="btn btn-outline btn-sm">Recevoir le rapport</button></div><p class="audit-error ria-inline-err" role="alert" hidden></p></form>';
+    return '<div class="ria-card ria-fin">' + mail +
+      '<div class="ria-fin-rdv"><p><b>Ces chiffres vous parlent ?</b> On regarde ensemble comment les appliquer à votre entreprise.</p>' +
+      '<a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver une session</a></div></div>';
+  }
+  async function envoyerInline(e) {
+    e.preventDefault();
+    var f = e.target, champ = f.querySelector('.ria-inline-email'), err = f.querySelector('.ria-inline-err'), btn = f.querySelector('button');
+    err.hidden = true;
+    var v = champ.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { err.textContent = 'Entrez une adresse courriel valide, par exemple : nom@entreprise.ca'; err.hidden = false; champ.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Envoi en cours…';
+    try {
+      var t0 = Date.now(); while (redacEnCours && Date.now() - t0 < 15000) await wait(300);
+      var r = await post('/api/envoyer', { courriel: v, site: data.site, bot: f.querySelector('.ria-hp').value });
+      if (!r.ok) throw new Error((r.j && r.j.error) || "L'envoi n'a pas fonctionné. Réessayez dans un instant.");
+      courrielDonne = true; dernierCourriel = v; unlocked = true;
+      renderIA();
+    } catch (ex) {
+      err.textContent = ex instanceof SyntaxError ? "L'envoi n'a pas fonctionné. Réessayez dans un instant." : (ex.message || "L'envoi n'a pas fonctionné. Réessayez dans un instant.");
+      err.hidden = false; btn.disabled = false; btn.textContent = 'Recevoir le rapport';
+    }
   }
   function renderIA() {
     var box = $('rapport-ia'); if (!box || !data || !data.ia) return;
@@ -500,20 +557,19 @@
       h += sec('05', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
         ((redac.negatifs || []).length ? '<li><b>Mots-clés négatifs dès le départ :</b> ' + esc(redac.negatifs.join(', ')) + '.</li>' : '') + '</ul></div>');
     }
-    // 06 · Pour aller plus loin : ce qui se traite ensemble, pas dans le rapport en ligne
-    h += sec('06', 'Pour aller plus loin', '<div class="ria-card ria-call"><p><b>Deux sujets se traitent ensemble, lors d’un appel de 30 minutes :</b></p>' +
-      '<ul><li><b>Vos vrais concurrents sur Google</b> : qui s’affiche sur vos recherches, avec quelles annonces, et où ils sont faibles.</li>' +
-      '<li><b>Le budget et les campagnes à prévoir</b> : combien investir, comment le répartir par service et suivre la saison.</li></ul>' +
-      '<p><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réservez un appel gratuit</a></p>' +
-      '</div>');
+    // 06 · Stratégie recommandée : verdict, architecture, 3 paliers (tout est visible)
+    h += strategieHtml(data.strategie);
     // 07 · Méthode et limites
     var en = (a.langues || {}).en;
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
-    h += sec('07', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services ont été gardées.</p>' +
+    h += sec(data.strategie ? '07' : '06', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services ont été gardées.</p>' +
       '<p><b>Limites :</b> les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec. Les coûts par clic sont des fourchettes pour une annonce en haut de page. ' + (en ? 'Les recherches en anglais sont incluses. ' : 'Les recherches en anglais ne sont pas incluses. ') + 'L’historique Google Ads de l’entreprise, s’il existe, n’a pas été consulté.</p></div>');
-    h += barre();
+    h += finHtml();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
+    var gardeCourriel = box.querySelector('.ria-inline-email'), valeurGardee = gardeCourriel ? gardeCourriel.value : '';
     box.innerHTML = h;
+    var champ = box.querySelector('.ria-inline-email'); if (champ && valeurGardee) champ.value = valeurGardee;
+    var fi = box.querySelector('.ria-inline-mail'); if (fi) fi.addEventListener('submit', envoyerInline);
     Array.prototype.forEach.call(box.querySelectorAll('.ria-mail'), function (b) { b.addEventListener('click', ouvrirCourriel); });
     Array.prototype.forEach.call(box.querySelectorAll('.ria-pdf'), function (b) { b.addEventListener('click', imprimer); });
     Array.prototype.forEach.call(box.querySelectorAll('.ria-unlock'), function (b) { b.addEventListener('click', ouvrirCourriel); });
@@ -524,10 +580,9 @@
   var dlg = $('mail-dialog'), mf = $('mail-form'), me = $('mail-error');
   function ouvrirCourriel() {
     showError(me, ''); $('mail-ok').hidden = true; $('mail-champs').hidden = false; $('mail-fin').hidden = true;
-    $('mail-title').textContent = unlocked ? 'Recevez le rapport par courriel' : 'Recevez votre rapport complet';
-    $('mail-intro').textContent = unlocked ? 'Nous vous envoyons le résumé et le lien du rapport complet, conservé 30 jours.'
-      : 'Entrez votre courriel : le rapport complet s\'affiche aussitôt, et vous recevez le lien par courriel pour le retrouver pendant 30 jours.';
-    $('mail-send').textContent = unlocked ? 'Envoyer le rapport' : 'Voir le rapport complet';
+    $('mail-title').textContent = 'Recevez le rapport par courriel';
+    $('mail-intro').textContent = 'Nous vous envoyons le résumé et le lien du rapport complet, conservé 30 jours.';
+    $('mail-send').textContent = 'Envoyer le rapport';
     if (dernierCourriel && !$('mail-email').value) $('mail-email').value = dernierCourriel;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     setTimeout(function () { $('mail-email').focus(); }, 60);
@@ -558,7 +613,7 @@
       var r = await post('/api/envoyer', { courriel: v, site: data.site, bot: $('mail-bot').value });
       if (!r.ok) throw new Error((r.j && r.j.error) || "L'envoi n'a pas fonctionné. Réessayez dans un instant.");
       $('mail-champs').hidden = true;
-      var etaitVerrouille = !unlocked;
+      var etaitVerrouille = false;
       courrielDonne = true; dernierCourriel = v; unlocked = true; debloqueIci = etaitVerrouille;
       $('mail-ok').textContent = (etaitVerrouille ? 'Merci ! Votre rapport complet est maintenant affiché. ' : '') + 'Nous l\'avons envoyé à ' + v + '. S\'il n\'arrive pas dans quelques minutes, vérifiez vos courriels indésirables.';
       $('mail-ok').hidden = false; $('mail-fin').hidden = false;

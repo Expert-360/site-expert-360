@@ -233,6 +233,7 @@ tr.locked td{filter:blur(5px)}
 /* Rapport guidé par l'IA (?ia=1) */
 .ria{display:none}
 .mode-ia .ria{display:block}
+.mode-ia .cta-card{display:none}
 .mode-ia .dash-top,.mode-ia .dash-head,.mode-ia .top-kw,.mode-ia .dash-grid,.mode-ia #r-scen,.mode-ia #r-scen-note,.mode-ia .insight-grid{display:none}
 .ria-h{font-size:1.25rem;margin:2.2rem 0 .8rem;color:#12324a}
 .ria-h span{color:#f26f21;margin-right:.6rem;font-family:"JetBrains Mono",monospace}
@@ -261,7 +262,22 @@ tr.locked td{filter:blur(5px)}
 .ria-lock{text-align:center}.ria-lock .btn{margin-top:8px}
 .ria-foot{font-size:.78rem;color:#5b6773;margin-top:1.5rem}
 .ria-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
-.ria-call ul{margin:10px 0 14px;padding-left:20px}.ria-call li{margin:8px 0}
+.ria-h4{font-size:1rem;color:#12324a;margin:22px 0 4px}
+.ria-feu{border-left:6px solid #9aa5b1}.ria-feu-vert{border-left-color:#1f9d55}.ria-feu-jaune{border-left-color:#e0a100}.ria-feu-rouge{border-left-color:#c0392b}
+.ria-feu-titre{font-size:1.1rem;font-weight:700;color:#12324a;margin:0 0 6px}
+.ria-paliers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.ria-palier{background:#fff;border:1px solid #e3e7eb;border-radius:14px;padding:16px 18px}
+.ria-palier-mid{border:2px solid #12324a}
+.ria-palier-nom{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#5b6773;font-weight:700}
+.ria-palier-budget{display:block;font-size:1.7rem;color:#12324a;margin:2px 0 8px}.ria-palier-budget small{font-size:.8rem;font-weight:500;color:#5b6773}
+.ria-palier ul{list-style:none;padding:0;margin:0}.ria-palier li{margin:6px 0;font-size:.9rem}
+.ria-fin{margin-top:28px}.ria-inline-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.ria-inline-email{flex:1 1 220px;min-width:0;padding:11px 14px;border:1px solid #c9d1d8;border-radius:999px;font:inherit}
+.ria-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.ria-ok{color:#1f6f43;font-weight:600;margin:0}
+.ria-fin-rdv{margin-top:18px;padding-top:16px;border-top:1px solid #eef1f4}
+.ria-inline-err{color:#B3261E;margin:8px 0 0}
+@media(max-width:720px){.ria-paliers{grid-template-columns:1fr}}
 .print-only{display:none}
 .mail-dialog{border:0;border-radius:16px;padding:26px;max-width:460px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.3);color:#12324a}
 .mail-dialog::backdrop{background:rgba(18,50,74,.55)}
@@ -275,7 +291,7 @@ tr.locked td{filter:blur(5px)}
 .mail-legal{font-size:.8rem !important;margin:12px 0 0 !important}
 .mail-ok{background:#e6f4ea;color:#1e7b3a;border-radius:12px;padding:14px 16px;font-size:.95rem;margin:0 0 14px}
 @media print{
-.site-header,.site-footer,.audit-hero,#audit-progress,.metier-bar,.ria-actions,#restart,#unlock-fab,.unlock,#mail-dialog,#report,.audit-note{display:none !important}
+.site-header,.site-footer,.audit-hero,#audit-progress,.metier-bar,.ria-actions,.ria-inline-mail,#restart,#unlock-fab,.unlock,#mail-dialog,#report,.audit-note{display:none !important}
 .print-only{display:block !important;margin:0 0 12px;padding-bottom:10px;border-bottom:2px solid #12324a;font-size:.9rem;color:#12324a}
 body{background:#fff !important}
 .sec,.container{padding-top:0 !important;padding-bottom:0 !important}
@@ -476,6 +492,6 @@ body{background:#fff !important}
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=31" defer></script>
+<script src="/audit.js?v=33" defer></script>
 </body>
 </html>
