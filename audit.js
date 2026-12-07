@@ -1,4 +1,4 @@
-// Expert 360 — outil d'audit Google Ads (page /audit-google-ads)
+// Expert 360 — outil d'audit Google Ads (page /opportunity-google-ads)
 // Tableau de bord : graphes du marché, scénarios de budget, détail.
 // Dans chaque liste, 3 éléments sont visibles et le reste est flouté jusqu'au courriel.
 (function () {
@@ -7,7 +7,7 @@
   var progress = $('audit-progress'), result = $('audit-result');
   var data = null, site = null, unlocked = false, VISIBLE = 3;
   // Le rapport complet s'ouvre quand le visiteur laisse un courriel valide (ou arrive par le lien reçu par courriel).
-  var courrielDonne = false, depuisCourriel = false, dernierCourriel = '';
+  var courrielDonne = false, depuisCourriel = false, dernierCourriel = '', pdfApres = false;
   var NS = 'http://www.w3.org/2000/svg';
   var COLORS = ['#0E2A3B', '#FA7119', '#2D82AB', '#FEB412', '#19A9E0', '#9AAAB5'];
   var nf = new Intl.NumberFormat('fr-CA');
@@ -444,8 +444,29 @@
   }
   // Boutons « Recevoir par courriel » et « Enregistrer en PDF » : en haut, au milieu et en bas du rapport.
   function barre() {
-    return '<div class="ria-actions"><button type="button" class="btn btn-orange btn-sm ria-pdf">⬇ Enregistrer en PDF</button>' +
+    return '<div class="ria-actions"><button type="button" class="btn btn-outline btn-sm ria-pdf">⬇ Enregistrer en PDF</button>' +
       '<button type="button" class="btn btn-outline btn-sm ria-mail">✉ Me l\'envoyer par courriel</button></div>';
+  }
+  // Courbe de saisonnalité : une ligne, le pic en orange et le creux en bleu.
+  function courbe(ms) {
+    if (!ms || ms.length < 2) return '';
+    var W = 480, H = 200, gx = 14, haut = 30, bas = 34, vals = ms.map(function (m) { return m.recherches || 0; });
+    var mx = Math.max.apply(null, vals.concat([1])), pos = vals.filter(function (v) { return v > 0; });
+    var iMax = vals.indexOf(mx), iMin = vals.indexOf(Math.min.apply(null, pos.length ? pos : [0]));
+    var X = function (i) { return gx + i * (W - 2 * gx) / (ms.length - 1); }, Y = function (v) { return haut + (1 - v / mx) * (H - haut - bas); };
+    var kf = function (v) { return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace('.', ',') + 'k' : String(v); };
+    var ligne = vals.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join(' ');
+    var aire = ligne + ' L' + X(ms.length - 1).toFixed(1) + ' ' + (H - bas) + ' L' + X(0).toFixed(1) + ' ' + (H - bas) + ' Z';
+    var s = '<svg class="ria-courbe" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Recherches par mois, pic en ' + esc(ms[iMax].mois) + ', creux en ' + esc(ms[iMin].mois) + '">' +
+      '<line x1="' + gx + '" y1="' + (H - bas) + '" x2="' + (W - gx) + '" y2="' + (H - bas) + '" stroke="#e3e7eb"/>' +
+      '<path d="' + aire + '" fill="#1f4e79" fill-opacity=".08"/><path d="' + ligne + '" fill="none" stroke="#1f4e79" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    vals.forEach(function (v, i) {
+      var pic = i === iMax, creux = i === iMin && iMin !== iMax;
+      s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (pic || creux ? 5.5 : 3) + '" fill="' + (pic ? '#f26f21' : '#1f4e79') + '"/>';
+      if (pic || creux) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(v) - 10).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + (pic ? '#f26f21' : '#1f4e79') + '">' + kf(v) + '</text>';
+      s += '<text class="ria-ml' + (i % 2 ? ' ria-ml-odd' : '') + '" x="' + X(i).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" fill="#5b6773">' + esc(ms[i].mois) + '</text>';
+    });
+    return s + '</svg>';
   }
   function enteteImpression() {
     var d = new Date(data.cache || Date.now()).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -484,10 +505,11 @@
       : '<form class="ria-inline-mail" novalidate><label for="ria-inline-email"><b>Recevez ce rapport par courriel</b></label>' +
         '<div class="ria-inline-row"><input id="ria-inline-email" class="ria-inline-email" type="email" autocomplete="email" placeholder="nom@entreprise.ca" required>' +
         '<input type="text" class="ria-hp" name="bot" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-        '<button type="submit" class="btn btn-outline btn-sm">Recevoir le rapport</button></div><p class="audit-error ria-inline-err" role="alert" hidden></p></form>';
+        '<button type="submit" class="btn btn-outline">Recevoir le rapport</button></div><p class="audit-error ria-inline-err" role="alert" hidden></p></form>';
     return '<div class="ria-card ria-fin">' + mail +
       '<div class="ria-fin-rdv"><p><b>Ces chiffres vous parlent ?</b> On regarde ensemble comment les appliquer à votre entreprise.</p>' +
-      '<a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver une session</a></div></div>';
+      '<div class="ria-actions"><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel</a>' +
+      '<button type="button" class="btn btn-outline ria-pdf">⬇ Enregistrer en PDF</button></div></div></div>';
   }
   async function envoyerInline(e) {
     e.preventDefault();
@@ -526,13 +548,11 @@
       vis.map(function (k) { return '<tr><td>' + esc(k.mot) + (k.langue === 'en' ? ' <span class="ria-en">EN</span>' : '') + '</td><td class="n">' + nf.format(k.volume) + '</td><td><div class="ria-bar" style="width:' + Math.max(2, Math.round(k.volume / max * 100)) + '%"></div></td><td class="n">' + cpcR(k) + '</td><td>' + tag(k.concurrence) + '</td></tr>'; }).join('') +
       '</table></div>');
     // 04 · Saisonnalité et régions
-    var ms = r.saisonnalite || [], mx = Math.max.apply(null, ms.map(function (m) { return m.recherches; }).concat([1]));
+    var ms = r.saisonnalite || [];
     var regs = (data.regions || []).slice(0, 6), rmax = regs.length ? regs[0].recherches : 1;
-    h += sec('03', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches d’achat liées aux services, par mois</b><div class="ria-chart">' +
-      ms.map(function (m) { var v = m.recherches; return '<div><em>' + (v >= 1000 ? (Math.round(v / 100) / 10).toString().replace('.', ',') + 'k' : v) + '</em><i' + (v >= mx * 0.75 ? ' class="hi"' : '') + ' style="height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>' + esc(m.mois) + '</div>'; }).join('') +
-      '</div><p class="ria-note">Pic en ' + esc(r.moisFort.replace(/\.$/, '')) + ', creux en ' + esc(r.moisFaible.replace(/\.$/, '')) + '. Le budget doit suivre cette courbe.</p></div>' +
+    h += sec('03', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches d’achat liées aux services, par mois</b>' + courbe(ms) +
+      '<p class="ria-note">Pic en ' + esc(r.moisFort.replace(/\.$/, '')) + ', creux en ' + esc(r.moisFaible.replace(/\.$/, '')) + '. Le budget doit suivre cette courbe.</p></div>' +
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
-    h += barre();
     // 04 · Ce que je remarque (après le courriel)
     if (!redac) {
       h += sec('04', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
@@ -545,10 +565,8 @@
     // 05 · Stratégie recommandée : verdict, architecture, 3 phases (tout est visible)
     h += strategieHtml(data.strategie);
     // 06 · Méthode et limites
-    var en = (a.langues || {}).en;
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
-    h += sec(data.strategie ? '06' : '05', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées.</p>' +
-      '<p><b>Limites :</b> les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec. Les coûts par clic sont des fourchettes pour une annonce en haut de page. ' + (en ? 'Les recherches en anglais sont incluses. ' : 'Les recherches en anglais ne sont pas incluses. ') + 'L’historique Google Ads de l’entreprise, s’il existe, n’a pas été consulté.</p></div>');
+    h += sec(data.strategie ? '06' : '05', 'Méthode', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées. Les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec, et les coûts par clic des fourchettes estimées pour une annonce en haut de page.</p></div>');
     h += finHtml();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
     var gardeCourriel = box.querySelector('.ria-inline-email'), valeurGardee = gardeCourriel ? gardeCourriel.value : '';
@@ -556,7 +574,7 @@
     var champ = box.querySelector('.ria-inline-email'); if (champ && valeurGardee) champ.value = valeurGardee;
     var fi = box.querySelector('.ria-inline-mail'); if (fi) fi.addEventListener('submit', envoyerInline);
     Array.prototype.forEach.call(box.querySelectorAll('.ria-mail'), function (b) { b.addEventListener('click', ouvrirCourriel); });
-    Array.prototype.forEach.call(box.querySelectorAll('.ria-pdf'), function (b) { b.addEventListener('click', imprimer); });
+    Array.prototype.forEach.call(box.querySelectorAll('.ria-pdf'), function (b) { b.addEventListener('click', demanderPdf); });
     Array.prototype.forEach.call(box.querySelectorAll('.ria-unlock'), function (b) { b.addEventListener('click', ouvrirCourriel); });
     if (unlocked) lancerRedaction();
   }
@@ -564,7 +582,7 @@
   // ===== Recevoir le rapport par courriel / l'enregistrer en PDF =====
   var dlg = $('mail-dialog'), mf = $('mail-form'), me = $('mail-error');
   function ouvrirCourriel() {
-    showError(me, ''); $('mail-ok').hidden = true; $('mail-champs').hidden = false; $('mail-fin').hidden = true;
+    pdfApres = false; showError(me, ''); $('mail-ok').hidden = true; $('mail-champs').hidden = false; $('mail-fin').hidden = true;
     $('mail-title').textContent = 'Recevez le rapport par courriel';
     $('mail-intro').textContent = 'Nous vous envoyons le résumé et le lien du rapport complet, conservé 30 jours.';
     $('mail-send').textContent = 'Envoyer le rapport';
@@ -577,6 +595,15 @@
     if (debloqueIci) { debloqueIci = false; $('rapport-ia').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
   var debloqueIci = false;
+  // Le PDF s'enregistre une fois le courriel donné : le rapport part aussi par courriel, puis la fenêtre d'impression s'ouvre.
+  function demanderPdf() {
+    if (courrielDonne) { imprimer(); return; }
+    ouvrirCourriel();
+    pdfApres = true;
+    $('mail-title').textContent = 'Enregistrer le rapport en PDF';
+    $('mail-intro').textContent = 'Entrez votre courriel : nous vous y envoyons aussi le rapport, puis le PDF s’ouvre.';
+    $('mail-send').textContent = 'Envoyer et enregistrer en PDF';
+  }
   function imprimer() {
     var t = document.title, rendre = function () { document.title = t; window.removeEventListener('afterprint', rendre); };
     if (data) document.title = 'Rapport Google Ads - ' + data.site;
@@ -604,9 +631,10 @@
       $('mail-ok').hidden = false; $('mail-fin').hidden = false;
       $('mail-close').textContent = etaitVerrouille ? 'Voir le rapport' : 'Fermer';
       renderIA();
+      if (pdfApres) { pdfApres = false; fermerCourriel(); setTimeout(imprimer, 400); }
     } catch (ex) {
       showError(me, ex instanceof SyntaxError ? "L'envoi n'a pas fonctionné. Réessayez dans un instant." : (ex.message || "L'envoi n'a pas fonctionné. Réessayez dans un instant."));
-    } finally { btn.disabled = false; btn.textContent = 'Envoyer le rapport'; }
+    } finally { btn.disabled = false; btn.textContent = pdfApres ? 'Envoyer et enregistrer en PDF' : 'Envoyer le rapport'; }
   });
 
   $('lead-form').addEventListener('submit', async function (e) {

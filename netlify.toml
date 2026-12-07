@@ -15,3 +15,16 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# L'ancienne adresse de l'outil (liens déjà envoyés par courriel) redirige vers la nouvelle, avec les paramètres.
+[[redirects]]
+  from = "/audit-google-ads"
+  to = "/opportunity-google-ads"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/audit-google-ads.html"
+  to = "/opportunity-google-ads"
+  status = 301
+  force = true

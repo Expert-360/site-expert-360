@@ -11,7 +11,7 @@ function fourch(n) {
   return nf.format(bas) + " – " + nf.format(haut);
 }
 
-export const lienRapport = (host) => "https://expert-360.ca/audit-google-ads?site=" + encodeURIComponent(host) + "&rapport=1";
+export const lienRapport = (host) => "https://expert-360.ca/opportunity-google-ads?site=" + encodeURIComponent(host) + "&rapport=1";
 const RDV = "https://calendly.com/lamri-l8ih/30min";
 
 const NAVY = "#12324a", ORANGE = "#f26f21", GRIS = "#5b6773", BORD = "#e3e7eb";

@@ -29,7 +29,7 @@ export async function lirePage(u, timeout = 7000) {
       redirect: "manual",
       signal: AbortSignal.timeout(timeout),
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; Expert360-Audit/1.0; +https://expert-360.ca/audit-google-ads)",
+        "User-Agent": "Mozilla/5.0 (compatible; Expert360-Audit/1.0; +https://expert-360.ca/opportunity-google-ads)",
         Accept: "text/html,application/xhtml+xml",
         "Accept-Language": "fr-CA,fr;q=0.9,en;q=0.6",
       },
