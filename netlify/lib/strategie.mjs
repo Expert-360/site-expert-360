@@ -36,6 +36,10 @@ function etatLanding(profil) {
   return "faible";
 }
 
+const MOIS = { janv: "janvier", févr: "février", avr: "avril", juil: "juillet", sept: "septembre", oct: "octobre", nov: "novembre", déc: "décembre" };
+const moisLong = (m) => { const k = String(m || "").replace(/\.$/, ""); return MOIS[k] || k; };
+// Fourchette de CPC pondérée sur plusieurs services (volume d'achat comme poids).
+const cpcMoyen2 = (liste) => { const a = liste.filter((x) => x.cpc && x.poids > 0); const p = a.reduce((t, x) => t + x.poids, 0); return p ? [0, 1].map((i) => Math.round(a.reduce((t, x) => t + x.cpc[i] * x.poids, 0) / p * 100) / 100) : null; };
 // Mois courant à Montréal (0 = janvier) : sert à situer le démarrage par rapport à la haute saison.
 const moisCourant = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Toronto" })).getMonth();
 
@@ -44,7 +48,7 @@ function calendrier(d, limite) {
   if (sa.length !== 12 || !r.moisFort) return "";
   let pic = sa.findIndex((m) => m.mois === r.moisFort);
   if (pic < 0) pic = sa.reduce((b, m, i) => (m.recherches > sa[b].recherches ? i : b), 0);
-  const dist = (pic - moisCourant() + 12) % 12, mf = String(r.moisFort).replace(/\.$/, "");
+  const dist = (pic - moisCourant() + 12) % 12, mf = moisLong(r.moisFort);
   if (dist === 0) return "Nous sommes en haute saison (pic en " + mf + ") : chaque semaine d'attente coûte des recherches.";
   if (dist < (limite ? 5 : 3)) return "Le pic de recherches est en " + mf + ", dans " + dist + " mois : c'est court pour que Google apprenne, mais démarrer tout de suite reste préférable à attendre la saison suivante.";
   return "Le pic de recherches est en " + mf + ", dans " + dist + " mois : en démarrant maintenant, le compte aura appris avant la haute saison.";
@@ -69,19 +73,20 @@ export function calculerStrategie(d) {
     const exFr = sait ? (x.exemplesFr || []) : (x.recherches || []).filter((r) => !estAnglais(r));
     const exEn = sait ? (x.exemplesEn || []) : (x.recherches || []).filter((r) => estAnglais(r));
     const volFr = sait ? x.volumeFr : (exEn.length && !exFr.length ? 0 : x.volume);
-    return { ...x, exFr, exEn, achatFr: R0(volFr * ratio(x)), achatEn: sait ? R0((x.volumeEn || 0) * ratio(x)) : 0 };
+    const achatFr = R0(volFr * ratio(x)), achatEn = sait ? R0((x.volumeEn || 0) * ratio(x)) : 0;
+    return { ...x, exFr, exEn, achatFr, achatEn, cpcFrP: { cpc: x.cpcFr || null, poids: achatFr }, cpcEnP: { cpc: x.cpcEn || null, poids: achatEn } };
   });
   const fr = avecLangue.filter((x) => x.achatFr > 0).sort((a, b) => b.achatFr - a.achatFr);
   let grands = fr.filter((x) => x.achatFr >= H.seuilCampagne);
   if (!grands.length) grands = fr.slice(0, 2);   // petit marché : on garde au moins les deux plus gros services
   const petits = fr.filter((x) => !grands.includes(x));
   const inclus = new Set();
-  const campagnes = grands.slice(0, 5).map((x) => { inclus.add(x.nom); return { nom: x.nom, langue: "fr", volume: x.achatFr, groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom], note: "" }; });
+  const campagnes = grands.slice(0, 5).map((x) => { inclus.add(x.nom); return { nom: x.nom, langue: "fr", volume: x.achatFr, groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom], cpc: x.cpcFr || null, note: "" }; });
   const reste = grands.slice(5).concat(petits);
   const volReste = reste.reduce((t, x) => t + x.achatFr, 0);
   if (volReste >= H.seuilCampagne) {
     reste.forEach((x) => inclus.add(x.nom));
-    campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), note: "" });
+    campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), cpc: cpcMoyen2(reste.map((x) => x.cpcFrP)), note: "" });
   }
   const achatFrTotal = fr.reduce((t, x) => t + x.achatFr, 0);
   const lg = d.apercu.langues || {};
@@ -89,7 +94,7 @@ export function calculerStrategie(d) {
   const achatEn = sansLangue ? R0((lg.en || 0) * (Vf / V)) : avecLangue.reduce((t, x) => t + x.achatEn, 0);
   if (achatEn >= H.seuilCampagne && achatEn / (achatEn + achatFrTotal || 1) >= 0.15) {
     const exEn = [...new Set(avecLangue.flatMap((x) => x.exEn))].slice(0, 4);
-    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: achatEn, groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
+    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: achatEn, cpc: cpcMoyen2(avecLangue.map((x) => x.cpcEnP)), groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
   }
   if (((d.rapport && d.rapport.recherchesMarque) || 0) >= 30) campagnes.push({ nom: "Marque (protection)", langue: "fr", volume: d.rapport.recherchesMarque, groupes: ["Nom de l'entreprise"], note: "Recherches sur le nom de l'entreprise : petit budget, CPC plafonné." });
   if (!campagnes.length) campagnes.push({ nom: p.metier || "Services", langue: "fr", volume: R0(Vf), groupes: services.slice(0, 4).map((x) => x.nom), note: "" });
@@ -97,7 +102,8 @@ export function calculerStrategie(d) {
   const noms = ["Démarrage", "Croissance", "Stabilisation"];
   const principales = campagnes.filter((c) => !/Marque/.test(c.nom));
   principales.forEach((c, i) => { c.palier = /anglais/i.test(c.nom) ? noms[1] : i < 2 ? noms[0] : i < 4 ? noms[1] : noms[2]; });
-  campagnes.filter((c) => /Marque/.test(c.nom)).forEach((c) => { c.palier = noms[1]; });
+  // La marque (peu chère, très convertissante) démarre dès le départ ; elle n'entre pas dans l'objectif de clics.
+  campagnes.filter((c) => /Marque/.test(c.nom)).forEach((c) => { c.palier = noms[0]; });
 
   // Objectifs de clics : calculés sur les campagnes actives à chaque phase (la marque n'est pas une recherche d'achat).
   const actives = (i) => principales.filter((c) => noms.indexOf(c.palier) <= i).reduce((t, c) => t + c.volume, 0);
@@ -106,7 +112,7 @@ export function calculerStrategie(d) {
   for (let i = 1; i < 3; i++) { if (clics[i][0] < clics[i - 1][0]) clics[i][0] = clics[i - 1][0]; if (clics[i][1] < clics[i - 1][1]) clics[i][1] = clics[i - 1][1]; }
   const limite = clics[0][1] < H.clicsApprentissage;   // trop peu de clics pour que Google apprenne vite
   const durees = limite ? ["Semaines 1 à 12", "Mois 4 à 8", "Mois 8 et plus"] : ["Semaines 1 à 6", "Mois 2 à 4", "Mois 4 et plus"];
-  const de = (i) => principales.filter((c) => c.palier === noms[i]).map((c) => c.nom).concat(i === 1 ? campagnes.filter((c) => /Marque/.test(c.nom)).map((c) => c.nom) : []);
+  const de = (i) => principales.filter((c) => c.palier === noms[i]).map((c) => c.nom).concat(i === 0 ? campagnes.filter((c) => /Marque/.test(c.nom)).map((c) => c.nom) : []);
   const phases = [
     { nom: noms[0], duree: durees[0], strategie: "Maximiser les clics", clics: clics[0], campagnes: de(0), verbe: "Lancer",
       but: "Récolter des données : quelles recherches sont tapées, quelles annonces sont cliquées. Un plafond de coût par clic garde le contrôle." },
@@ -129,9 +135,9 @@ export function calculerStrategie(d) {
   if (feu === "rouge") raisons.push("Le volume d'achat est faible : même une fois le compte mature, il resterait peu de clics par mois. Mieux vaut des mots-clés très précis qu'un gros budget.");
   else if (feu === "jaune") raisons.push("Marché de taille moyenne : il faut viser juste (peu de campagnes, mots-clés précis) pour que chaque clic compte.");
   else raisons.push("Le volume d'achat est suffisant pour que Google apprenne et optimise.");
-  if (landing === "faible") raisons.push("Votre site n'a pas encore de page dédiée par service avec formulaire ou téléphone cliquable : à corriger avant de lancer, sinon les clics se perdent.");
-  else if (landing === "moyen") raisons.push("Votre site a une partie de ce qu'il faut (page de service, formulaire ou téléphone cliquable) : des pages dédiées par service amélioreront les résultats.");
-  else raisons.push("Votre site a déjà des pages de service avec formulaire et téléphone cliquable : bonne base de départ.");
+  if (landing === "faible") raisons.push("Nous n'avons pas détecté de page dédiée par service avec formulaire ou téléphone cliquable sur votre site : à vérifier avant de lancer, sinon les clics se perdent.");
+  else if (landing === "moyen") raisons.push("Nous n'avons détecté qu'une partie de ce qu'il faut (page de service, formulaire, téléphone cliquable) : des pages dédiées par service amélioreront les résultats.");
+  else raisons.push("Nous avons détecté des pages de service avec formulaire et téléphone cliquable : bonne base de départ.");
   const feuFinal = landing === "faible" && feu === "vert" ? "jaune" : feu;
 
   const titres = { vert: "Oui, Google Ads vaut le coup pour votre métier au Québec", jaune: "Oui, à certaines conditions", rouge: "Le volume d'achat est trop faible pour que Google Ads vaille le coup à ce stade" };

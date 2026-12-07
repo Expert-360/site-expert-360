@@ -447,6 +447,9 @@
     return '<div class="ria-actions"><button type="button" class="btn btn-outline btn-sm ria-pdf">⬇ Enregistrer en PDF</button>' +
       '<button type="button" class="btn btn-outline btn-sm ria-mail">✉ Me l\'envoyer par courriel</button></div>';
   }
+  var MOIS_LONG = { 'janv': 'janvier', 'févr': 'février', 'avr': 'avril', 'juil': 'juillet', 'sept': 'septembre', 'oct': 'octobre', 'nov': 'novembre', 'déc': 'décembre' };
+  function moisLong(m) { var k = String(m || '').replace(/\.$/, ''); return MOIS_LONG[k] || k; }
+  function cpcPlage(a, b) { var f = function (v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }; return f(a) + ' à ' + f(b) + ' $'; }
   // Courbe de saisonnalité : une ligne fine, le chiffre de chaque mois, le pic en orange et le creux en bleu foncé.
   // Sur mobile, les chiffres passent dans une grille sous la courbe (trop petits sur le graphique).
   function courbe(ms) {
@@ -484,9 +487,9 @@
     var h = '<div class="ria-card ria-feu ria-feu-' + esc(v.feu) + '"><p class="ria-feu-titre">' + esc(v.titre) + '</p><ul>' +
       v.raisons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
     var camps = (st.architecture && st.architecture.campagnes) || [];
-    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th>Groupes d’annonces</th></tr>' +
+    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th class="n">CPC</th><th>Groupes d’annonces</th></tr>' +
       camps.map(function (c) {
-        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td></tr>';
+        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="n">' + (c.cpc ? cpcPlage(c.cpc[0], c.cpc[1]) : '—') + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td></tr>';
       }).join('') + '</table></div>' +
       (((st.architecture || {}).sansVolume || []).length ? '<p class="ria-note">Pas assez de recherches d’achat pour justifier une campagne : ' + esc(st.architecture.sansVolume.join(', ')) + '.</p>' : '');
     var ph = '<div class="ria-paliers">' + (st.phases || []).map(function (p, i) {
@@ -512,6 +515,7 @@
         '<button type="submit" class="btn btn-outline">Recevoir le rapport</button></div><p class="audit-error ria-inline-err" role="alert" hidden></p></form>';
     return '<div class="ria-card ria-fin">' + mail +
       '<div class="ria-fin-rdv"><p><b>Ces chiffres vous parlent ?</b> On regarde ensemble comment les appliquer à votre entreprise.</p>' +
+      '<p class="ria-contact-print"><b>Réserver un appel :</b> calendly.com/lamri-l8ih/30min · 438 989-8811 · l.lamri@expert-360.ca</p>' +
       '<div class="ria-actions"><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel</a>' +
       '<button type="button" class="btn btn-outline ria-pdf">⬇ Enregistrer en PDF</button></div></div></div>';
   }
@@ -555,7 +559,7 @@
     var ms = r.saisonnalite || [];
     var regs = (data.regions || []).slice(0, 6), rmax = regs.length ? regs[0].recherches : 1;
     h += sec('03', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches d’achat liées aux services, par mois</b>' + courbe(ms) +
-      '<p class="ria-note">Pic en ' + esc(r.moisFort.replace(/\.$/, '')) + ', creux en ' + esc(r.moisFaible.replace(/\.$/, '')) + '. Le budget doit suivre cette courbe.</p></div>' +
+      '<p class="ria-note">Pic en ' + esc(moisLong(r.moisFort)) + ', creux en ' + esc(moisLong(r.moisFaible)) + '. Le budget doit suivre cette courbe.</p></div>' +
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
     // 04 · Ce que je remarque (après le courriel)
     if (!redac) {

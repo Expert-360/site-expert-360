@@ -256,6 +256,7 @@ tr.locked td{filter:blur(5px)}
 .ria-tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:10px;font-weight:600}
 .ria-f{background:#e6f4ea;color:#1e7b3a}.ria-m{background:#fff4d6;color:#8a6200}.ria-e{background:#fde4e1;color:#b3261e}
 .ria-en{font-size:.68rem;background:#e8eef5;color:#1f4e79;border-radius:6px;padding:1px 5px;margin-left:4px}
+.ria-contact-print{display:none;margin:0 0 var(--e2)}
 .ria-courbe{display:block;width:100%;height:auto;margin:var(--e2) 0 0}
 .ria-mois-grid{display:none;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:var(--e2)}
 .ria-mois-grid div{background:#f6f8fa;border-radius:8px;padding:6px 4px;text-align:center}
@@ -306,6 +307,9 @@ body{background:#fff !important}
 .sec,.container{padding-top:0 !important;padding-bottom:0 !important}
 .ria-card,.ria-kpi,.ria-callout{break-inside:avoid;border-color:#cfd6dc}
 .ria-h,.ria-h4{break-after:avoid;page-break-after:avoid}
+.ria-card:has(table){break-inside:auto !important}
+.ria-ok{display:none !important}
+.ria-contact-print{display:block !important}
 .ria-card tr,.ria-palier{break-inside:avoid;page-break-inside:avoid}
 .ria-paliers{break-inside:avoid}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -380,7 +384,7 @@ body{background:#fff !important}
 
 <section id="audit-result" class="sec sec-white audit-panel" hidden>
 <div class="container">
-<div class="sec-head"><div class="stack"><span class="eyebrow">Tableau de bord · <span id="r-site"></span> · Québec</span><h2 class="display h2-sm" id="r-title">Votre potentiel Google Ads</h2></div></div>
+<div class="sec-head"><div class="stack"><span class="eyebrow">Analyse d’opportunité · <span id="r-site"></span> · Québec</span><h2 class="display h2-sm" id="r-title">Votre potentiel Google Ads</h2></div></div>
 
 <div class="metier-bar">
 <span class="eyebrow">Métier analysé</span>
@@ -503,6 +507,6 @@ body{background:#fff !important}
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=41" defer></script>
+<script src="/audit.js?v=42" defer></script>
 </body>
 </html>

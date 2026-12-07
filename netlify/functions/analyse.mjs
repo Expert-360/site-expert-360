@@ -586,7 +586,9 @@ export default async (req) => {
         ia.services = profil.services.map((sv, n) => {
           const ks = cands.filter((k, i) => tri.garder.has(i) && tri.service.get(i) === n).sort((x, y) => y.volume - x.volume);
           const idx = (k) => cands.indexOf(k);
-          return { nom: sv.nom, volume: ks.reduce((t, k) => t + k.volume, 0), volumeIntentionForte: ks.filter((k) => tri.intention.get(idx(k)) === 2).reduce((t, k) => t + k.volume, 0), recherches: ks.slice(0, 4).map((k) => k.keyword),
+          // CPC (fourchette) de la campagne : moyenne des enchères basses et hautes, pondérée par le volume.
+          const cpcPond = (liste) => { const a = liste.filter((k) => k.low !== null && k.high !== null); const v = a.reduce((t, k) => t + k.volume, 0); return v ? [a.reduce((t, k) => t + k.low * k.volume, 0) / v, a.reduce((t, k) => t + k.high * k.volume, 0) / v].map((x) => Math.round(x * 100) / 100) : null; };
+          return { nom: sv.nom, cpcFr: cpcPond(ks.filter((k) => k.lang !== "en")), cpcEn: cpcPond(ks.filter((k) => k.lang === "en")), volume: ks.reduce((t, k) => t + k.volume, 0), volumeIntentionForte: ks.filter((k) => tri.intention.get(idx(k)) === 2).reduce((t, k) => t + k.volume, 0), recherches: ks.slice(0, 4).map((k) => k.keyword),
             // Langue : permet de ne pas mélanger anglais et français dans une même campagne.
             volumeFr: ks.filter((k) => k.lang !== "en").reduce((t, k) => t + k.volume, 0), volumeEn: ks.filter((k) => k.lang === "en").reduce((t, k) => t + k.volume, 0),
             exemplesFr: ks.filter((k) => k.lang !== "en").slice(0, 4).map((k) => k.keyword), exemplesEn: ks.filter((k) => k.lang === "en").slice(0, 4).map((k) => k.keyword) };

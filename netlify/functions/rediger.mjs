@@ -5,6 +5,8 @@ import { profilValide, redigerAudit, iaDisponible } from "../lib/ia.mjs";
 import { createHash } from "node:crypto";
 import { lire, ecrire, cleDomaine } from "../lib/cache.mjs";
 
+const MOIS = { janv: "janvier", févr: "février", avr: "avril", juil: "juillet", sept: "septembre", oct: "octobre", nov: "novembre", déc: "décembre" };
+const moisLong = (m) => { const k = String(m || "").replace(/\.$/, "").slice(0, 10); return MOIS[k] || k; };
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export default async (req) => {
@@ -30,7 +32,7 @@ export default async (req) => {
       campagnes: (Array.isArray(c.campagnes) ? c.campagnes : []).slice(0, 10).map((k) => ({ campagne: t(k.nom), langue: k.langue === "en" ? "anglais" : "français", recherchesAchat: n(k.volume) })),
       recherchesPrincipales: (Array.isArray(c.motsCles) ? c.motsCles : []).slice(0, 15).map((k) => ({ mot: t(k.mot), volume: n(k.volume), cpcBas: n(k.cpcBas), cpcHaut: n(k.cpcHaut), concurrence: t(k.concurrence, 12) })),
       recherchesEcartees: (Array.isArray(c.ecartes) ? c.ecartes : []).slice(0, 6).map((k) => ({ mot: t(k.mot), volume: n(k.volume) })),
-      moisFort: t(c.moisFort, 10), moisFaible: t(c.moisFaible, 10),
+      moisFort: moisLong(c.moisFort), moisFaible: moisLong(c.moisFaible),
       regions: (Array.isArray(c.regions) ? c.regions : []).slice(0, 6).map((r) => ({ ville: t(r.ville, 40), recherches: n(r.recherches) })),
       recherchesSurLaMarque: n(c.marque),
     },
@@ -47,6 +49,9 @@ export default async (req) => {
   }
   try {
     const rep = await redigerAudit({ donnees, timeoutMs: 22000 });
+    // Un mot négatif ne doit jamais figurer dans les recherches du rapport (recherches principales ou groupes d'annonces).
+    const mots = new Set(donnees.marche.recherchesPrincipales.flatMap((k) => k.mot.toLowerCase().split(/[^a-zà-ÿ0-9]+/)).concat((Array.isArray(c.campagnes) ? c.campagnes : []).flatMap((k) => t(k.nom).toLowerCase().split(/[^a-zà-ÿ0-9]+/))));
+    rep.negatifs = (rep.negatifs || []).filter((x) => !String(x).toLowerCase().split(/[^a-zà-ÿ0-9]+/).filter(Boolean).some((w) => mots.has(w)));
     if (cle && rep.observations.length) await ecrire(cle, { ...rep, sig });
     return json(rep);
   } catch (e) {
