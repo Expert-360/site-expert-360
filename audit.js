@@ -515,7 +515,7 @@
     // 01 · Le métier
     var moitie = Math.ceil(p.services.length / 2);
     var liste = function (arr) { return '<ul>' + arr.map(function (x) { return '<li>' + esc(x.nom) + '</li>'; }).join('') + '</ul>'; };
-    h += sec('01', 'Le métier', '<div class="ria-card"><p><b>Ce que ' + esc(p.entreprise || data.site) + ' vend :</b> ' + esc(p.metier) + (p.zone ? ', ' + esc(p.zone) : '') + '.</p>' +
+    h += sec('01', 'Le métier', '<div class="ria-card"><p><b>Métier de ' + esc(p.entreprise || data.site) + ' :</b> ' + esc(p.metier) + (p.zone ? ', ' + esc(p.zone) : '') + '.</p>' +
       (p.clientele ? '<p class="ria-note">Clientèle : ' + esc(p.clientele) + '</p>' : '') +
       '<div class="ria-2col"><div>' + liste(p.services.slice(0, moitie)) + '</div><div>' + liste(p.services.slice(moitie)) + '</div></div>' +
       (p.atouts && p.atouts.length ? '<p class="ria-note"><b>Atouts à mettre en avant dans les annonces :</b> ' + esc(p.atouts.join(' · ')) + '</p>' : '') + '</div>');
