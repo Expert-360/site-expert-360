@@ -427,7 +427,9 @@
   }
   function chiffresPourRedaction() {
     var r = data.rapport, ia = data.ia;
-    return { total: data.apercu.recherchesMois, cpcMoyen: data.apercu.cpcMoyen, concurrence: data.apercu.concurrence, services: ia.services, motsCles: r.motsCles,
+    var camps = ((data.strategie && data.strategie.architecture && data.strategie.architecture.campagnes) || []).filter(function (c) { return !/Marque/.test(c.nom); })
+      .map(function (c) { return { nom: c.nom, langue: c.langue, volume: c.volume }; });
+    return { campagnes: camps, cpcMoyen: data.apercu.cpcMoyen, concurrence: data.apercu.concurrence, motsCles: r.motsCles,
       ecartes: ia.ecartes, moisFort: r.moisFort, moisFaible: r.moisFaible, regions: data.regions, marque: r.recherchesMarque };
   }
   async function lancerRedaction() {
@@ -457,18 +459,20 @@
     var h = '<div class="ria-card ria-feu ria-feu-' + esc(v.feu) + '"><p class="ria-feu-titre">' + esc(v.titre) + '</p><ul>' +
       v.raisons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
     var camps = (st.architecture && st.architecture.campagnes) || [];
-    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th>Groupes d’annonces</th><th>Lancement</th></tr>' +
+    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th>Groupes d’annonces</th></tr>' +
       camps.map(function (c) {
-        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td><td>' + esc(c.palier || '') + '</td></tr>';
-      }).join('') + '</table></div>';
+        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td></tr>';
+      }).join('') + '</table></div>' +
+      (((st.architecture || {}).sansVolume || []).length ? '<p class="ria-note">Pas assez de recherches d’achat pour justifier une campagne : ' + esc(st.architecture.sansVolume.join(', ')) + '.</p>' : '');
     var ph = '<div class="ria-paliers">' + (st.phases || []).map(function (p, i) {
       return '<div class="ria-palier' + (i === 1 ? ' ria-palier-mid' : '') + '"><span class="ria-palier-nom">' + esc(p.nom) + ' · ' + esc(p.duree) + '</span>' +
         '<b class="ria-palier-budget ria-phase-strat">' + esc(p.strategie) + '</b>' +
         '<ul><li>' + esc(p.but) + '</li>' +
+        ((p.campagnes || []).length ? '<li><b>' + esc(p.verbe) + ' :</b> ' + esc(p.campagnes.join(', ')) + '</li>' : '') +
         '<li>Objectif : <b>' + plage(p.clics[0], p.clics[1]) + '</b> clics par mois</li>' +
         '</ul></div>';
     }).join('') + '</div>';
-    var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat : ils se précisent avec les vraies données de votre compte.' + (st.noteDepart ? ' ' + esc(st.noteDepart) : '') + '</p>';
+    var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat.' + (st.calendrier ? ' ' + esc(st.calendrier) : '') + '</p>';
     return sec('05', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
       '<h4 class="ria-h4">Architecture recommandée</h4>' + arch +
       '<h4 class="ria-h4">Trois phases : de l’apprentissage à la stabilisation</h4>' + ph + cpc);

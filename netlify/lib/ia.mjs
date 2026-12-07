@@ -80,7 +80,7 @@ Règles :
 - Sois bref : chaque texte en quelques mots, au plus 8 éléments dans « exclure ».
 
 Réponds uniquement en JSON, sans texte autour :
-{"entreprise":"","metier":"libellé court du métier","secteur":"","clientele":"","zone":"","atouts":[""],
+{"entreprise":"","metier":"ce que l'entreprise vend, en quelques mots, SANS ville ni région (ex. « services de déménagement résidentiel et commercial »)","secteur":"","clientele":"","zone":"","atouts":[""],
  "services":[{"nom":"","fr":[""],"en":[""]}],
  "exclure":["sens ou mots à exclure"],"concurrents_attendus":"type d'entreprises concurrentes réelles"}`;
 
@@ -203,7 +203,6 @@ const SYSTEME_REDIGER = `Tu es un expert Google Ads senior d'Expert 360 (Québec
 Bonnes pratiques d'Expert 360 à appliquer :
 - Pages de destination dédiées par service (formulaire court sur la page, bouton d'appel, sans menu), jamais la page d'accueil. Si le site a déjà des pages de service, ne dis pas « il vous faut des pages » : propose de les décliner en pages de soumission.
 - Ciblage géographique : ne pas restreindre trop étroitement (le CPC flambe) ; élargir si le marché est concurrentiel.
-- Démarrage des enchères en « Maximiser les clics » avec plafond de CPC, 2 à 3 semaines d'apprentissage ; CPA cible seulement après 15 à 30 conversions par mois.
 - Suivi : appels réels et entrées dans le CRM, pas seulement les conversions Google (la bannière Loi 25 en masque 40 à 60 %).
 - Mots-clés négatifs dès le départ ; concordance exacte et expression en priorité.
 - Campagne de marque seulement si le nom est cherché ou attaqué par des concurrents.
@@ -211,8 +210,9 @@ Bonnes pratiques d'Expert 360 à appliquer :
 
 Règles d'écriture :
 - Chaque observation : un titre court en gras d'idée (champ "titre") et une ou deux phrases concrètes (champ "texte"), appuyées sur les chiffres fournis. Ton direct, professionnel, sans jargon inutile, sans promesse de résultat.
-- Pour chaque service, « volumeIntentionForte » est la part du volume où la personne veut clairement acheter, souscrire ou demander un prix. Si elle est bien inférieure au volume du service, dis-le : le potentiel réel est plus petit que le chiffre brut, et concentre-toi sur la part forte.
-- Chiffres : cite uniquement des chiffres présents dans les données, tels quels ou arrondis à la centaine. N'additionne rien, ne multiplie rien, ne déduis aucun chiffre. Les services à privilégier sont ceux dont « volumeIntentionForte » est le plus élevé, pas ceux dont le volume brut est le plus élevé.
+- « campagnes » donne, pour chaque campagne recommandée, le volume mensuel de recherches d'achat (« recherchesAchat », où la personne veut acheter ou demander un prix) et sa langue. Ce sont les mêmes chiffres que le tableau du rapport : cite-les tels quels, sans additionner le français et l'anglais ni les mélanger.
+- Chiffres : cite uniquement des chiffres présents dans les données, tels quels ou arrondis à la centaine. N'additionne rien, ne multiplie rien, ne déduis aucun chiffre. Les services à privilégier sont ceux dont la campagne a le plus de « recherchesAchat ».
+- Ne répète pas ce que le rapport dit déjà ailleurs : le verdict, le tableau des campagnes, les trois phases d'enchères (maximiser les clics, maximiser les conversions, CPA cible) et les objectifs de clics. Ne mentionne pas le mode d'enchères.
 - N'invente aucun volume ni CPC : utilise seulement ceux fournis. Ne donne AUCUN montant de budget ni de prévision de clics, et ne nomme AUCUN concurrent : ces sujets sont réservés à l'appel avec Expert 360.
 - Ne recommande pas ce que l'entreprise a déjà (voir « déjà en place »).
 - 5 observations, chacune en 2 phrases courtes au plus (300 caractères maximum), sans ellipse ni phrase coupée.

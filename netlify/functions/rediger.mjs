@@ -24,10 +24,10 @@ export default async (req) => {
     profil: { entreprise: profil.entreprise, metier: profil.metier, secteur: profil.secteur, clientele: profil.clientele, zone: profil.zone, atouts: profil.atouts, services: profil.services.map((s) => s.nom) },
     deja_en_place: profil.deja,
     marche: {
-      recherchesQualifieesParMois: n(c.total),
+      recherchesAchatParMois: (Array.isArray(c.campagnes) ? c.campagnes : []).slice(0, 10).reduce((t, k) => t + n(k.volume), 0),
       cpcMoyen: n(c.cpcMoyen),
       concurrence: t(c.concurrence, 20),
-      parService: (Array.isArray(c.services) ? c.services : []).slice(0, 10).map((s) => ({ service: t(s.nom), volume: n(s.volume), volumeIntentionForte: n(s.volumeIntentionForte) })),
+      campagnes: (Array.isArray(c.campagnes) ? c.campagnes : []).slice(0, 10).map((k) => ({ campagne: t(k.nom), langue: k.langue === "en" ? "anglais" : "français", recherchesAchat: n(k.volume) })),
       recherchesPrincipales: (Array.isArray(c.motsCles) ? c.motsCles : []).slice(0, 15).map((k) => ({ mot: t(k.mot), volume: n(k.volume), cpcBas: n(k.cpcBas), cpcHaut: n(k.cpcHaut), concurrence: t(k.concurrence, 12) })),
       recherchesEcartees: (Array.isArray(c.ecartes) ? c.ecartes : []).slice(0, 6).map((k) => ({ mot: t(k.mot), volume: n(k.volume) })),
       moisFort: t(c.moisFort, 10), moisFaible: t(c.moisFaible, 10),
