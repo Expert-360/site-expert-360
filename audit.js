@@ -466,8 +466,7 @@
         '<b class="ria-palier-budget ria-phase-strat">' + esc(p.strategie) + '</b>' +
         '<ul><li>' + esc(p.but) + '</li>' +
         '<li>Objectif : <b>' + plage(p.clics[0], p.clics[1]) + '</b> clics par mois</li>' +
-        (p.passage ? '<li class="ria-note">Pour passer à la suite : ' + esc(p.passage) + '</li>' : '') + '</ul>' +
-        (p.note ? '<p class="ria-note">' + esc(p.note) + '</p>' : '') + '</div>';
+        '</ul></div>';
     }).join('') + '</div>';
     var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat : ils se précisent avec les vraies données de votre compte.' + (st.noteDepart ? ' ' + esc(st.noteDepart) : '') + '</p>';
     return sec('05', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
