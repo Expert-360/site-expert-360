@@ -447,10 +447,11 @@
     return '<div class="ria-actions"><button type="button" class="btn btn-outline btn-sm ria-pdf">⬇ Enregistrer en PDF</button>' +
       '<button type="button" class="btn btn-outline btn-sm ria-mail">✉ Me l\'envoyer par courriel</button></div>';
   }
-  // Courbe de saisonnalité : une ligne, le pic en orange et le creux en bleu.
+  // Courbe de saisonnalité : une ligne fine, le chiffre de chaque mois, le pic en orange et le creux en bleu foncé.
+  // Sur mobile, les chiffres passent dans une grille sous la courbe (trop petits sur le graphique).
   function courbe(ms) {
     if (!ms || ms.length < 2) return '';
-    var W = 480, H = 200, gx = 14, haut = 30, bas = 34, vals = ms.map(function (m) { return m.recherches || 0; });
+    var W = 720, H = 190, gx = 26, haut = 30, bas = 32, vals = ms.map(function (m) { return m.recherches || 0; });
     var mx = Math.max.apply(null, vals.concat([1])), pos = vals.filter(function (v) { return v > 0; });
     var iMax = vals.indexOf(mx), iMin = vals.indexOf(Math.min.apply(null, pos.length ? pos : [0]));
     var X = function (i) { return gx + i * (W - 2 * gx) / (ms.length - 1); }, Y = function (v) { return haut + (1 - v / mx) * (H - haut - bas); };
@@ -459,14 +460,17 @@
     var aire = ligne + ' L' + X(ms.length - 1).toFixed(1) + ' ' + (H - bas) + ' L' + X(0).toFixed(1) + ' ' + (H - bas) + ' Z';
     var s = '<svg class="ria-courbe" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Recherches par mois, pic en ' + esc(ms[iMax].mois) + ', creux en ' + esc(ms[iMin].mois) + '">' +
       '<line x1="' + gx + '" y1="' + (H - bas) + '" x2="' + (W - gx) + '" y2="' + (H - bas) + '" stroke="#e3e7eb"/>' +
-      '<path d="' + aire + '" fill="#1f4e79" fill-opacity=".08"/><path d="' + ligne + '" fill="none" stroke="#1f4e79" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      '<path d="' + aire + '" fill="#1f4e79" fill-opacity=".06"/><path d="' + ligne + '" fill="none" stroke="#1f4e79" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
     vals.forEach(function (v, i) {
-      var pic = i === iMax, creux = i === iMin && iMin !== iMax;
-      s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (pic || creux ? 5.5 : 3) + '" fill="' + (pic ? '#f26f21' : '#1f4e79') + '"/>';
-      if (pic || creux) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(v) - 10).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + (pic ? '#f26f21' : '#1f4e79') + '">' + kf(v) + '</text>';
-      s += '<text class="ria-ml' + (i % 2 ? ' ria-ml-odd' : '') + '" x="' + X(i).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" fill="#5b6773">' + esc(ms[i].mois) + '</text>';
+      var pic = i === iMax, creux = i === iMin && iMin !== iMax, c = pic ? '#f26f21' : '#1f4e79';
+      s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (pic || creux ? 4 : 2.5) + '" fill="' + (pic ? '#f26f21' : '#1f4e79') + '"/>' +
+        '<text class="ria-val" x="' + X(i).toFixed(1) + '" y="' + (Y(v) - 9).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="' + (pic || creux ? 700 : 500) + '" fill="' + (pic || creux ? c : '#44515d') + '">' + kf(v) + '</text>' +
+        '<text class="ria-ml" x="' + X(i).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" fill="#7b8794">' + esc(String(ms[i].mois).replace(/\.$/, '')) + '</text>';
     });
-    return s + '</svg>';
+    s += '</svg><div class="ria-mois-grid">' + vals.map(function (v, i) {
+      return '<div' + (i === iMax ? ' class="hi"' : i === iMin ? ' class="lo"' : '') + '><small>' + esc(String(ms[i].mois).replace(/\.$/, '')) + '</small><b>' + kf(v) + '</b></div>';
+    }).join('') + '</div>';
+    return s;
   }
   function enteteImpression() {
     var d = new Date(data.cache || Date.now()).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });

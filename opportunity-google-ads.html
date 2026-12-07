@@ -256,8 +256,12 @@ tr.locked td{filter:blur(5px)}
 .ria-tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:10px;font-weight:600}
 .ria-f{background:#e6f4ea;color:#1e7b3a}.ria-m{background:#fff4d6;color:#8a6200}.ria-e{background:#fde4e1;color:#b3261e}
 .ria-en{font-size:.68rem;background:#e8eef5;color:#1f4e79;border-radius:6px;padding:1px 5px;margin-left:4px}
-.ria-courbe{display:block;width:100%;height:auto;margin:var(--e2) 0}
-@media(max-width:600px){.ria-ml-odd{display:none}}
+.ria-courbe{display:block;width:100%;height:auto;margin:var(--e2) 0 0}
+.ria-mois-grid{display:none;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:var(--e2)}
+.ria-mois-grid div{background:#f6f8fa;border-radius:8px;padding:6px 4px;text-align:center}
+.ria-mois-grid small{display:block;font-size:.68rem;color:#7b8794}.ria-mois-grid b{font-size:.82rem;color:#12324a}
+.ria-mois-grid .hi{background:#fdf0e8}.ria-mois-grid .hi b{color:#f26f21}.ria-mois-grid .lo b{color:#1f4e79}
+@media(max-width:600px){.ria-val,.ria-ml{display:none}.ria-mois-grid{display:grid}}
 .ria-chart{display:flex;align-items:flex-end;gap:5px;height:160px;padding-top:10px}
 .ria-chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.68rem;color:#5b6773}
 .ria-chart i{display:block;width:100%;background:#1f4e79;border-radius:4px 4px 0 0}.ria-chart i.hi{background:#f26f21}
@@ -499,6 +503,6 @@ body{background:#fff !important}
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=39" defer></script>
+<script src="/audit.js?v=41" defer></script>
 </body>
 </html>
