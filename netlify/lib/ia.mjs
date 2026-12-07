@@ -152,7 +152,8 @@ Un mot ou une recherche en anglais se juge de la même façon qu'un mot françai
 On te donne aussi une liste de noms repérés par Google comme marques : indique lesquels sont de vrais concurrents (entreprises qui vendent le même service), et non des magasins, des organismes publics, des fabricants de produits ou des médias.
 Pour chaque recherche, dans l'ordre, donne le numéro du service de l'entreprise auquel elle correspond (services numérotés à partir de 0), ou -1 pour la rejeter.
 Pour chaque recherche gardée, donne aussi son intention : 2 = la personne veut clairement acheter, souscrire ou demander un prix pour ce service (nomme le prestataire ou le service, prix, devis, « près de moi », ville, urgence) ; 1 = intérêt réel mais plus flou ou plus tôt dans la réflexion (terme général du domaine, question « comment », comparaison). Pour une recherche rejetée, mets 0. Ce critère est le même pour tous les métiers.
-Réponds uniquement avec ce JSON, sans aucune explication ni texte autour : {"s":[un nombre par recherche],"i":[un nombre 0, 1 ou 2 par recherche],"concurrents":["noms exacts"]}`;
+Dans « marques », liste aussi tout nom d'entreprise, de banque, d'assureur ou de sigle de société que tu reconnais dans les recherches (même s'il ne figure pas dans la liste de Google, ex. « beneva », « sun life », « td », « desjardins »), sauf l'entreprise analysée : ces recherches visent un concurrent précis.
+Réponds uniquement avec ce JSON, sans aucune explication ni texte autour : {"s":[un nombre par recherche],"i":[un nombre 0, 1 ou 2 par recherche],"concurrents":["noms exacts"],"marques":["noms d'entreprises repérés"]}`;
 
 async function trierLot({ resume, mots, decalage, marques, timeoutMs }) {
   const liste = mots.map((k, i) => `${i}. ${k.keyword} (${k.volume})`).join("\n");
@@ -170,7 +171,7 @@ async function trierLot({ resume, mots, decalage, marques, timeoutMs }) {
     const n = Number(r.s[i]); service.set(i + decalage, Number.isInteger(n) ? n : -1);
     const v = Array.isArray(r.i) ? Number(r.i[i]) : NaN; intention.set(i + decalage, v === 2 ? 2 : 1);
   });
-  return { service, intention, concurrents: Array.isArray(r.concurrents) ? r.concurrents : [] };
+  return { service, intention, concurrents: Array.isArray(r.concurrents) ? r.concurrents : [], marques: Array.isArray(r.marques) ? r.marques : [] };
 }
 
 // Tri en paquets de 50, en parallèle : plus rapide qu'une seule longue liste.
@@ -191,7 +192,8 @@ Services : ${profil.services.map((s, i) => i + ". " + s.nom).join(" ; ")}.
   const nS = profil.services.length;
   const garder = new Set(mots.map((_, i) => i).filter((i) => !incertains.has(i) && service.has(i) && service.get(i) >= 0 && service.get(i) < nS));
   const concurrents = new Set(ok.flatMap((r) => r.concurrents).map((x) => String(x).toLowerCase().trim()));
-  return { garder, concurrents, incertains, service, intention };
+  const autresNoms = new Set(ok.flatMap((r) => r.marques).map((x) => String(x).toLowerCase().trim()).filter(Boolean));
+  return { garder, concurrents, autresNoms, incertains, service, intention };
 }
 
 // Rédaction de la section « Ce que je remarque », à partir des chiffres de Google

@@ -566,7 +566,7 @@ export default async (req) => {
       if (!iaDisponible()) throw new Error("ia-indisponible");
       const tri = await trierMotsCles({ profil, mots: cands, marques: concurrents.slice(0, 40).map((c) => c.nom), timeoutMs: restant });
       // Les concurrents reconnus par Claude : leurs noms ne comptent pas comme des recherches de services.
-      const nomsTri = [...tri.concurrents].map((x) => norm(x).replace(/[^a-z0-9]+/g, " ").trim()).filter((x) => x.length >= 3 && !isOwnName(x));
+      const nomsTri = [...tri.concurrents, ...tri.autresNoms].map((x) => norm(x).replace(/[^a-z0-9]+/g, " ").trim()).filter((x) => x.length >= 2 && !isOwnName(x) && !motsServices.has(x) && !GENERIC_STATIQUE.has(x));
       cands.forEach((k, i) => { if (tri.garder.has(i) && contientNom(k.keyword, nomsTri)) tri.garder.delete(i); });
       const ancien = new Set(market);
       const gardes = cands.filter((k, i) => tri.garder.has(i) || (tri.incertains.has(i) && ancien.has(k)));
