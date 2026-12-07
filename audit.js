@@ -453,29 +453,26 @@
   function plage(a, b, suffixe) { suffixe = suffixe || ''; return (a === b ? nf.format(a) : nf.format(a) + ' à ' + nf.format(b)) + suffixe; }
   function strategieHtml(st) {
     if (!st) return '';
-    var v = st.verdict, hy = st.hypotheses || {};
+    var v = st.verdict;
     var h = '<div class="ria-card ria-feu ria-feu-' + esc(v.feu) + '"><p class="ria-feu-titre">' + esc(v.titre) + '</p><ul>' +
       v.raisons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
     var camps = (st.architecture && st.architecture.campagnes) || [];
-    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches / mois</th><th>Groupes d’annonces</th><th>Lancement</th></tr>' +
+    var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th>Groupes d’annonces</th><th>Lancement</th></tr>' +
       camps.map(function (c) {
         return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td><td>' + esc(c.palier || '') + '</td></tr>';
       }).join('') + '</table></div>';
-    var pal = '<div class="ria-paliers">' + st.paliers.map(function (p, i) {
-      return '<div class="ria-palier' + (i === 1 ? ' ria-palier-mid' : '') + '"><span class="ria-palier-nom">' + esc(p.nom) + '</span>' +
-        '<b class="ria-palier-budget">' + nf.format(p.budget) + ' $<small> / mois</small></b>' +
-        '<ul><li><b>' + plage(p.clics[0], p.clics[1]) + '</b> clics qualifiés</li>' +
-        '<li><b>' + plage(p.leads[0], p.leads[1]) + '</b> contacts (formulaires et appels)</li>' +
-        '<li>Coût par contact : <b>' + (p.cpl[0] && p.cpl[1] ? plage(p.cpl[0], p.cpl[1], ' $') : '–') + '</b></li>' +
-        '<li class="ria-note">' + p.campagnes + ' campagne' + (p.campagnes > 1 ? 's' : '') + '</li></ul>' +
-        (p.plafond ? '<p class="ria-note">Le marché est presque couvert : dépenser plus ne donnerait pas beaucoup plus de clics.</p>' : '') + '</div>';
+    var ph = '<div class="ria-paliers">' + (st.phases || []).map(function (p, i) {
+      return '<div class="ria-palier' + (i === 1 ? ' ria-palier-mid' : '') + '"><span class="ria-palier-nom">' + esc(p.nom) + ' · ' + esc(p.duree) + '</span>' +
+        '<b class="ria-palier-budget ria-phase-strat">' + esc(p.strategie) + '</b>' +
+        '<ul><li>' + esc(p.but) + '</li>' +
+        '<li>Objectif : <b>' + plage(p.clics[0], p.clics[1]) + '</b> clics par mois</li>' +
+        (p.passage ? '<li class="ria-note">Pour passer à la suite : ' + esc(p.passage) + '</li>' : '') + '</ul>' +
+        (p.note ? '<p class="ria-note">' + esc(p.note) + '</p>' : '') + '</div>';
     }).join('') + '</div>';
-    var tc = hy.tauxConv || [0, 0];
-    var hyp = '<p class="ria-note">Hypothèses de calcul : CPC moyen ' + String(hy.cpc).replace('.', ',') + ' $ (± ' + Math.round((hy.margeCpc || 0.1) * 100) + ' %), ' + Math.round((hy.ctr || 0) * 100) + ' % des affichages cliqués, ' +
-      Math.round(tc[0] * 100) + ' à ' + Math.round(tc[1] * 100) + ' % des clics qui deviennent un contact, 1 contact sur ' + Math.round(1 / (hy.closing || 0.2)) + ' qui devient client. Ce sont des estimations prudentes, pas des promesses : elles se précisent avec les vraies données de votre compte.</p>';
-    return sec('06', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
+    var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat : ils se précisent avec les vraies données de votre compte.' + (st.noteDepart ? ' ' + esc(st.noteDepart) : '') + '</p>';
+    return sec('05', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
       '<h4 class="ria-h4">Architecture recommandée</h4>' + arch +
-      '<h4 class="ria-h4">Trois paliers de budget</h4>' + pal + hyp);
+      '<h4 class="ria-h4">Trois phases : de l’apprentissage à la stabilisation</h4>' + ph + cpc);
   }
   // Fin du rapport : deux actions simples, courriel et réservation.
   function finHtml() {
@@ -519,50 +516,35 @@
       (p.clientele ? '<p class="ria-note">Clientèle : ' + esc(p.clientele) + '</p>' : '') +
       '<div class="ria-2col"><div>' + liste(p.services.slice(0, moitie)) + '</div><div>' + liste(p.services.slice(moitie)) + '</div></div>' +
       (p.atouts && p.atouts.length ? '<p class="ria-note"><b>Atouts à mettre en avant dans les annonces :</b> ' + esc(p.atouts.join(' · ')) + '</p>' : '') + '</div>');
-    // 02 · Le marché
-    var s0 = services[0];
-    var aFort = services.some(function (x) { return x.volumeIntentionForte != null; });
-    var totSv = services.reduce(function (t, x) { return t + x.volume; }, 0), fortSv = services.reduce(function (t, x) { return t + (x.volumeIntentionForte || 0); }, 0);
-    if (aFort) s0 = services.slice().sort(function (x, y) { return (y.volumeIntentionForte || 0) - (x.volumeIntentionForte || 0); })[0];
-    h += sec('02', 'Le marché sur Google', '<div class="ria-kpis">' +
-      (aFort && fortSv > 0
-        ? '<div class="ria-kpi"><b>' + fourch(fortSv) + '</b><small>recherches par mois où la personne veut acheter ou demander un prix, sur ' + fourch(totSv) + ' liées aux services</small></div>'
-        : '<div class="ria-kpi"><b>' + fourch(a.recherchesMois) + '</b><small>recherches par mois réellement liées aux services</small></div>') +
-      (s0 ? '<div class="ria-kpi"><b>' + fourch(aFort ? (s0.volumeIntentionForte || 0) : s0.volume) + '</b><small>pour « ' + esc(s0.nom) + ' », ' + (aFort ? 'le plus gros volume à forte intention' : 'le plus gros volume') + '</small></div>' : '') +
-      '<div class="ria-kpi"><b>' + money(a.cpcMoyen) + '</b><small>coût par clic moyen, concurrence ' + esc(a.concurrence.toLowerCase()) + '</small></div>' +
-      '<div class="ria-kpi"><b>' + nf.format(r.recherchesMarque || 0) + '</b><small>recherches sur la marque</small></div></div>' +
-      '<div class="ria-card"><table><tr><th>Service</th><th class="n">Recherches par mois</th>' + (aFort ? '<th class="n">Dont intention forte</th>' : '') + '<th class="ria-ex">Exemples de recherches</th></tr>' +
-      services.map(function (x) { return '<tr><td><b>' + esc(x.nom) + '</b></td><td class="n">≈ ' + nf.format(x.volume) + '</td>' + (aFort ? '<td class="n"><b>≈ ' + nf.format(x.volumeIntentionForte || 0) + '</b></td>' : '') + '<td class="ria-note ria-ex">' + esc(x.recherches.join(', ')) + '</td></tr>'; }).join('') + '</table></div>' +
-      '');
     // 03 · Les recherches principales
     var max = Math.max.apply(null, kws.map(function (k) { return k.volume; }).concat([1]));
     var vis = kws;
-    h += sec('03', 'Les recherches principales liées au métier', '<div class="ria-card"><table><tr><th>Recherche</th><th class="n">Volume</th><th class="ria-barcol"></th><th class="n">CPC (fourchette)</th><th>Concurrence</th></tr>' +
+    h += sec('02', 'Les recherches principales liées au métier', '<div class="ria-card"><table><tr><th>Recherche</th><th class="n">Volume</th><th class="ria-barcol"></th><th class="n">CPC (fourchette)</th><th>Concurrence</th></tr>' +
       vis.map(function (k) { return '<tr><td>' + esc(k.mot) + (k.langue === 'en' ? ' <span class="ria-en">EN</span>' : '') + '</td><td class="n">' + nf.format(k.volume) + '</td><td><div class="ria-bar" style="width:' + Math.max(2, Math.round(k.volume / max * 100)) + '%"></div></td><td class="n">' + cpcR(k) + '</td><td>' + tag(k.concurrence) + '</td></tr>'; }).join('') +
       '</table></div>');
     // 04 · Saisonnalité et régions
     var ms = r.saisonnalite || [], mx = Math.max.apply(null, ms.map(function (m) { return m.recherches; }).concat([1]));
     var regs = (data.regions || []).slice(0, 6), rmax = regs.length ? regs[0].recherches : 1;
-    h += sec('04', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches liées aux services, par mois</b><div class="ria-chart">' +
+    h += sec('03', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches d’achat liées aux services, par mois</b><div class="ria-chart">' +
       ms.map(function (m) { var v = m.recherches; return '<div><em>' + (v >= 1000 ? (Math.round(v / 100) / 10).toString().replace('.', ',') + 'k' : v) + '</em><i' + (v >= mx * 0.75 ? ' class="hi"' : '') + ' style="height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>' + esc(m.mois) + '</div>'; }).join('') +
       '</div><p class="ria-note">Pic en ' + esc(r.moisFort.replace(/\.$/, '')) + ', creux en ' + esc(r.moisFaible.replace(/\.$/, '')) + '. Le budget doit suivre cette courbe.</p></div>' +
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
     h += barre();
-    // 05 · Ce que je remarque (après le courriel)
+    // 04 · Ce que je remarque (après le courriel)
     if (!redac) {
-      h += sec('05', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
+      h += sec('04', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
     } else if (redac.erreur) {
-      h += sec('05', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
+      h += sec('04', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
     } else {
-      h += sec('05', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
+      h += sec('04', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
         ((redac.negatifs || []).length ? '<li><b>Mots-clés négatifs dès le départ :</b> ' + esc(redac.negatifs.join(', ')) + '.</li>' : '') + '</ul></div>');
     }
-    // 06 · Stratégie recommandée : verdict, architecture, 3 paliers (tout est visible)
+    // 05 · Stratégie recommandée : verdict, architecture, 3 phases (tout est visible)
     h += strategieHtml(data.strategie);
-    // 07 · Méthode et limites
+    // 06 · Méthode et limites
     var en = (a.langues || {}).en;
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
-    h += sec(data.strategie ? '07' : '06', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services ont été gardées.</p>' +
+    h += sec(data.strategie ? '06' : '05', 'Méthode et limites', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées.</p>' +
       '<p><b>Limites :</b> les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec. Les coûts par clic sont des fourchettes pour une annonce en haut de page. ' + (en ? 'Les recherches en anglais sont incluses. ' : 'Les recherches en anglais ne sont pas incluses. ') + 'L’historique Google Ads de l’entreprise, s’il existe, n’a pas été consulté.</p></div>');
     h += finHtml();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';

@@ -529,8 +529,10 @@ export default async (req) => {
     // Un nom compte s'il contient un mot qui n'est ni un mot du vocabulaire courant ni un mot des services de l'entreprise
     // (« beneva », « sun life »), même si ce nom revient dans beaucoup de recherches.
     if (nn.length >= 3 && nn.split(" ").some((w) => w.length >= 3 && !GENERIC_STATIQUE.has(w) && !motsServices.has(w) && (freqMots.get(w) || 0) / all.length < (profil ? 0.4 : 0.05))) nomsConcurrents.add(nn);
+    // Sigles de 2 ou 3 lettres annotés comme marque par Google (« td », « bmo ») : reconnus seulement s'ils ne sont ni un mot courant ni un mot des services.
+    else if (/^[a-z]{2,3}$/.test(nn) && !GENERIC_STATIQUE.has(nn) && !motsServices.has(nn) && (freqMots.get(nn) || 0) / all.length < 0.05) nomsConcurrents.add(nn);
   }
-  const contientNom = (kw, noms) => { const t = " " + norm(kw).replace(/[^a-z0-9]+/g, " ") + " "; return [...noms].some((n) => n.length >= 3 && t.includes(" " + n + " ")); };
+  const contientNom = (kw, noms) => { const t = " " + norm(kw).replace(/[^a-z0-9]+/g, " ") + " "; return [...noms].some((n) => n.length >= 2 && t.includes(" " + n + " ")); };
   const isCompetitorSearch = (k) => k.brands.some((n) => !isOwnName(n) && (isRealBrand(n) || PAS_CONCURRENT.test(norm(n)))) ||
     (!isBrand(k) && (norm(k.keyword).split(/[^a-z0-9]+/).some((w) => motsConcurrents.has(w)) || contientNom(k.keyword, nomsConcurrents)));
   // Recherches de produits (ex. « boîte de déménagement ») : forte concurrence mais clic bon marché = commerce en ligne.
@@ -570,7 +572,10 @@ export default async (req) => {
       const gardes = cands.filter((k, i) => tri.garder.has(i) || (tri.incertains.has(i) && ancien.has(k)));
       if (tri.incertains.size) ia.incertains = tri.incertains.size;
       if (gardes.length >= 3) {
-        market = gardes.sort((a, b) => b.volume - a.volume);
+        // Intention d'achat seulement : une recherche jugée « intérêt flou » (1) sort des recherches principales, du CPC et de la saisonnalité.
+        // Une recherche non jugée (paquet en échec) reste. Si presque rien ne reste, on garde tout ce qui est lié aux services.
+        const achat = gardes.filter((k) => { const i = cands.indexOf(k); return !tri.intention.has(i) || tri.intention.get(i) === 2; });
+        market = (achat.length >= 5 ? achat : gardes).sort((a, b) => b.volume - a.volume);
         concurrents = concurrents.filter((c) => tri.concurrents.has(c.nom.toLowerCase())).slice(0, 6);
         ia.tri = true;
         ia.gardes = gardes.length;

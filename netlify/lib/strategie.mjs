@@ -1,30 +1,27 @@
-// Stratégie recommandée : verdict de viabilité, architecture de campagnes et 3 paliers de budget.
+// Stratégie recommandée : verdict de viabilité, architecture de campagnes et 3 phases (Démarrage, Croissance, Stabilisation).
 // Calcul 100 % déterministe (aucun appel à l'IA, aucun appel Keyword Planner de plus) à partir de l'analyse déjà faite.
-// Les ratios sont des HYPOTHÈSES prudentes, affichées dans le rapport ; ils s'appuient sur 24 mois de données Géosphère
-// (contacts par clic ≈ 5,5 %, CPC réel ≈ 4,60 à 5,10 $) et sur nos règles de gestion (15 à 30 conversions par mois pour Smart Bidding).
+// Aucun budget, aucun coût par contact, aucune prévision de résultat : avant d'avoir lancé des campagnes, ces chiffres seraient des suppositions.
+// Les phases donnent des OBJECTIFS DE CLICS, calculés avec des chiffres mesurés par Google :
+//   volume mensuel d'intention d'achat × part des affichages visée × taux de clic.
+// La part visée monte avec la maturité du compte (niveau de qualité, apprentissage des enchères).
 
 export const HYPOTHESES = {
-  plafondsBudget: [2000, 4500, 9000], // $ par mois : un « Démarrage » reste à l'échelle d'une PME, même sur un très grand marché
-  plancherBudget: 1000,            // $ par mois : en dessous, Smart Bidding n'apprend pas
-  conversionsMin: 10,              // contacts par mois au palier de départ pour parler d'un bon départ (Google en demande 15 à 30 pour optimiser seul)
-  budgetParCampagne: 500,          // $ par mois minimum pour nourrir une campagne (plancher)
-  joursCpc: 6,                     // budget quotidien d'une campagne : au moins 6 fois le CPC (Google conseille davantage), sinon trop peu de clics par jour pour apprendre
-  ctr: { b2b: 0.05, b2c: 0.07 },   // part des impressions qui donnent un clic (hypothèse)
+  ctr: { b2b: 0.05, b2c: 0.07 },   // part des affichages qui donnent un clic (hypothèse prudente pour des recherches d'achat)
   partImpressions: [0.25, 0.45, 0.65],
-  partIntentionFaible: 0.4,        // poids des recherches sans intention d'achat claire
-  plafondMarche: 0.8,              // jamais plus de 80 % des recherches utiles
-  marge: 0.1,                      // fourchette du CPC : ± 10 %
-  closing: 0.2,                    // part des leads qui deviennent clients (hypothèse prudente)
-  tauxConv: { bon: [0.05, 0.07], moyen: [0.03, 0.05], faible: [0.02, 0.03] },
-  facteurPalier: [1, 0.95, 0.9],   // les clics supplémentaires convertissent un peu moins bien
+  marge: 0.15,                     // fourchette de l'objectif : ± 15 %
+  clicsApprentissage: 100,         // clics par mois sous lesquels Google apprend lentement : la phase de démarrage sera plus longue
+  clicsMax: [50, 150],             // objectif de la phase 3 sous 50 : volume trop faible ; sous 150 : à certaines conditions
+  seuilCampagne: 50,               // recherches d'achat par mois pour justifier une campagne à part
 };
 
 // Mots anglais : sert seulement quand l'analyse en mémoire ne sépare pas encore les langues par service.
 const MOTS_EN = new Set(["insurance", "travel", "health", "life", "term", "employee", "employees", "private", "medical", "critical", "illness", "coverage", "quote", "quotes", "cost", "best", "for", "the", "and", "of", "group", "benefits", "disability", "mortgage", "dental", "plan", "plans", "cheap", "online", "visitors", "cancer", "income", "protection"]);
 const estAnglais = (t) => String(t || "").toLowerCase().split(/[^a-zà-ÿ]+/).some((w) => MOTS_EN.has(w));
 
-const arrondir = (n, pas) => Math.max(pas, Math.round(n / pas) * pas);
 const R0 = (n) => Math.round(n);
+// Objectifs et volumes arrondis : Google donne des moyennes, un chiffre trop précis serait trompeur.
+const arrondi = (n) => (n < 100 ? Math.max(5, Math.round(n / 5) * 5) : Math.round(n / 10) * 10);
+const sig2 = (n) => { if (n < 100) return Math.round(n / 5) * 5; const d = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / d) * d; };
 
 function clientele(profil) {
   const t = String((profil && (profil.clientele || "")) + " " + (profil && (profil.secteur || ""))).toLowerCase();
@@ -44,103 +41,84 @@ export function calculerStrategie(d) {
   const H = HYPOTHESES, p = d.ia.profil || {}, services = (d.ia.services || []).filter((s) => s.volume > 0);
   const V = services.reduce((t, s) => t + s.volume, 0) || d.apercu.recherchesMois || 0;
   if (!V) return null;
-  const Vf = services.reduce((t, s) => t + (s.volumeIntentionForte || 0), 0);
-  const utile = Vf + H.partIntentionFaible * Math.max(0, V - Vf);
+  // Volume d'intention d'achat : la seule base de la stratégie (les recherches à l'intérêt flou n'y comptent pas).
+  const Vf0 = services.reduce((t, s) => t + (s.volumeIntentionForte || 0), 0);
+  const Vf = Vf0 > 0 ? Vf0 : V * 0.3;
   const cpc = Math.max(0.3, Number(d.apercu.cpcMoyen) || 3);
   const type = clientele(p), ctr = H.ctr[type], landing = etatLanding(p);
-  const conv = H.tauxConv[landing];
-  const plafondClics = utile * H.plafondMarche * ctr;
 
-  // Budgets : part des recherches utiles captée × CTR × CPC, avec un plancher et un écart d'au moins 60 % entre paliers.
-  const noms = ["Démarrage", "Croissance", "Agressif"];
-  const bruts = H.partImpressions.map((s) => utile * s * ctr * cpc);
-  const b1 = arrondir(Math.min(Math.max(H.plancherBudget, bruts[0]), H.plafondsBudget[0]), 50);   // le plancher peut dépasser ce que le marché absorbe : géré plus bas
-  const b2 = arrondir(Math.min(Math.max(bruts[1], b1 * 1.6), H.plafondsBudget[1]), 50);
-  const b3 = arrondir(Math.min(Math.max(bruts[2], b2 * 1.6), H.plafondsBudget[2]), 50);
-  let budgets = [b1, b2, b3];
-  // Petit marché : le plancher ou l'écart entre paliers dépasse ce que les recherches peuvent absorber.
-  // Les 3 paliers deviennent alors des parts de ce que le marché permet, pour rester distincts.
-  const cap = plafondClics * cpc;
-  if (b3 > cap * 0.98 || b1 > cap) budgets = [0.4, 0.7, 1].map((f) => arrondir(Math.max(150, cap * f), 50));
+  // Objectifs de clics par mois pour chaque phase.
+  const objectif = (part) => { const b = Vf * part * ctr; return [arrondi(b * (1 - H.marge)), arrondi(b * (1 + H.marge))]; };
+  const clics = H.partImpressions.map(objectif);
+  const limite = clics[0][1] < H.clicsApprentissage;   // trop peu de clics pour que Google apprenne vite
+  const durees = limite ? ["Semaines 1 à 12", "Mois 4 à 8", "Mois 8 et plus"] : ["Semaines 1 à 6", "Mois 2 à 4", "Mois 4 et plus"];
+  const phases = [
+    { nom: "Démarrage", duree: durees[0], strategie: "Maximiser les clics", clics: clics[0],
+      but: "Récolter des données : quelles recherches sont tapées, quelles annonces sont cliquées. Un plafond de coût par clic garde le contrôle.",
+      passage: "le suivi des conversions fonctionne et les premières conversions arrivent.",
+      note: limite ? "Volume limité : sous environ " + H.clicsApprentissage + " clics par mois, Google apprend lentement. Cette phase durera plus longtemps, avec des mots-clés très précis." : "" },
+    { nom: "Croissance", duree: durees[1], strategie: "Maximiser les conversions", clics: clics[1],
+      but: "Laisser Google chercher les clics qui deviennent des contacts, retirer les recherches inutiles et lancer les campagnes suivantes.",
+      passage: "environ 15 à 30 conversions sur 30 jours (seuil recommandé par Google).", note: "" },
+    { nom: "Stabilisation", duree: durees[2], strategie: "CPA cible", clics: clics[2],
+      but: "Piloter le coût par contact avec un CPA cible fixé sur le coût réel observé, et ajuster selon la saisonnalité.",
+      passage: "", note: "" },
+  ];
 
-  const paliers = budgets.map((b, i) => {
-    const sature = b / (cpc * (1 - H.marge)) >= plafondClics;
-    const clicsBas = Math.min(plafondClics, b / (cpc * (1 + H.marge)));
-    const clicsHaut = Math.min(plafondClics, b / (cpc * (1 - H.marge)));
-    const f = H.facteurPalier[i];
-    const leadsBas = clicsBas * conv[0] * f, leadsHaut = clicsHaut * conv[1] * f;
-    const lb = Math.max(0, R0(leadsBas)), lh = Math.max(lb, R0(leadsHaut));
-    const cplMin = lh > 0 ? R0(b / lh) : null, cplMax = lb > 0 ? R0(b / lb) : null;
-    return { nom: noms[i], budget: b, clics: [R0(clicsBas), R0(clicsHaut)], leads: [lb, lh], cpl: [cplMin, cplMax], plafond: sature };
-  });
-
-  // Architecture : une campagne par service d'au moins 100 recherches (en français), classées par intention d'achat,
-  // les autres regroupés. Les recherches en anglais ont leur propre campagne : jamais d'anglais dans une ligne « Français ».
-  const intention = (x) => (x.volumeIntentionForte || 0) || x.volume * 0.3;
+  // Architecture : une campagne par service, sur les recherches d'achat seulement, classées par volume d'achat.
+  // Les recherches en anglais ont leur propre campagne : jamais d'anglais dans une ligne « Français ».
+  const ratio = (x) => (x.volumeIntentionForte != null && x.volume > 0 ? x.volumeIntentionForte / x.volume : 0.3);
   const avecLangue = services.map((x) => {
     const sait = typeof x.volumeFr === "number";
     const exFr = sait ? (x.exemplesFr || []) : (x.recherches || []).filter((r) => !estAnglais(r));
     const exEn = sait ? (x.exemplesEn || []) : (x.recherches || []).filter((r) => estAnglais(r));
-    // Volume français : mesuré si disponible, sinon on retire la part anglaise estimée à partir des exemples.
     const volFr = sait ? x.volumeFr : (exEn.length && !exFr.length ? 0 : x.volume);
-    return { ...x, volFr, exFr, exEn, volEn: sait ? (x.volumeEn || 0) : 0 };
-  }).filter((x) => x.volFr > 0).sort((a, b) => intention(b) - intention(a));
-  const grands = avecLangue.filter((x) => x.volFr >= 100), petits = avecLangue.filter((x) => x.volFr < 100);
-  const campagnes = grands.slice(0, 5).map((x) => ({
-    nom: x.nom, langue: "fr", volume: x.volFr,
-    groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom],
-    note: x.volumeIntentionForte && x.volumeIntentionForte < x.volume * 0.6 ? "Séparer les recherches d'achat (prix, soumission) des recherches d'information." : "",
-  }));
+    return { ...x, exFr, exEn, achatFr: R0(volFr * ratio(x)), achatEn: sait ? R0((x.volumeEn || 0) * ratio(x)) : 0 };
+  });
+  const fr = avecLangue.filter((x) => x.achatFr > 0).sort((a, b) => b.achatFr - a.achatFr);
+  const grands = fr.filter((x) => x.achatFr >= H.seuilCampagne), petits = fr.filter((x) => x.achatFr < H.seuilCampagne);
+  const campagnes = grands.slice(0, 5).map((x) => ({ nom: x.nom, langue: "fr", volume: x.achatFr, groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom], note: "" }));
   const reste = grands.slice(5).concat(petits);
-  const volReste = reste.reduce((t, x) => t + x.volFr, 0);
-  if (volReste >= 100) campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), note: "" });
+  const volReste = reste.reduce((t, x) => t + x.achatFr, 0);
+  if (volReste >= H.seuilCampagne) campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), note: "" });
+  const achatFrTotal = fr.reduce((t, x) => t + x.achatFr, 0);
   const lg = d.apercu.langues || {};
-  const total = (lg.fr || 0) + (lg.en || 0);
-  if ((lg.en || 0) >= 100 && total && lg.en / total >= 0.2) {
-    const exEn = [...new Set(services.flatMap((x) => (typeof x.volumeFr === "number" ? (x.exemplesEn || []) : (x.recherches || []).filter(estAnglais))))].slice(0, 4);
-    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: lg.en, groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
+  const sansLangue = !services.some((x) => typeof x.volumeFr === "number");
+  const achatEn = sansLangue ? R0((lg.en || 0) * (Vf / V)) : avecLangue.reduce((t, x) => t + x.achatEn, 0);
+  if (achatEn >= H.seuilCampagne && achatEn / (achatEn + achatFrTotal || 1) >= 0.15) {
+    const exEn = [...new Set(avecLangue.flatMap((x) => x.exEn))].slice(0, 4);
+    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: achatEn, groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
   }
-  if (((d.rapport && d.rapport.recherchesMarque) || 0) >= 30) campagnes.push({ nom: "Marque (protection)", langue: "fr", volume: d.rapport.recherchesMarque, groupes: ["Nom de l'entreprise"], note: "Petit budget, CPC plafonné." });
-  if (!campagnes.length) campagnes.push({ nom: p.metier || "Services", langue: "fr", volume: V, groupes: services.slice(0, 4).map((x) => x.nom), note: "" });
-  // Quelles campagnes à quel palier : selon le CPC (au moins 10 fois le CPC par jour et par campagne).
+  if (((d.rapport && d.rapport.recherchesMarque) || 0) >= 30) campagnes.push({ nom: "Marque (protection)", langue: "fr", volume: d.rapport.recherchesMarque, groupes: ["Nom de l'entreprise"], note: "Recherches sur le nom de l'entreprise : petit budget, CPC plafonné." });
+  if (!campagnes.length) campagnes.push({ nom: p.metier || "Services", langue: "fr", volume: R0(Vf), groupes: services.slice(0, 4).map((x) => x.nom), note: "" });
+  // Lancement : on commence avec 2 campagnes pour que Google apprenne vite, on ajoute ensuite.
+  const noms = phases.map((x) => x.nom);
   const principales = campagnes.filter((c) => !/Marque/.test(c.nom));
-  const parCampagne = Math.max(H.budgetParCampagne, cpc * H.joursCpc * 30);
-  const nb = (b) => Math.max(1, Math.floor(b / parCampagne));
-  principales.forEach((c, i) => { c.palier = i < nb(budgets[0]) ? noms[0] : i < nb(budgets[1]) ? noms[1] : noms[2]; });
+  principales.forEach((c, i) => { c.palier = /anglais/i.test(c.nom) ? noms[1] : i < 2 ? noms[0] : i < 4 ? noms[1] : noms[2]; });
   campagnes.filter((c) => /Marque/.test(c.nom)).forEach((c) => { c.palier = noms[1]; });
-  paliers.forEach((pl, i) => { pl.campagnes = campagnes.filter((c) => noms.indexOf(c.palier) <= i).length; });
 
-  // Verdict de viabilité.
-  const p1 = paliers[0], leadsMid = (p1.leads[0] + p1.leads[1]) / 2;
-  const cplMid = p1.cpl[0] && p1.cpl[1] ? (p1.cpl[0] + p1.cpl[1]) / 2 : null;
-  const coutClient = cplMid ? R0(cplMid / H.closing) : null;
-  const clicsPlancher = H.plancherBudget / cpc;
-  const raisons = [];
-  let feu = "vert";
-  const baisse = (nv) => { if (nv === "rouge" || (nv === "jaune" && feu === "vert")) feu = nv; };
+  // Verdict de viabilité : volume d'achat et coût par clic seulement (aucun coût par contact ou par client).
+  const clicsPotentiel = clics[2][1];
+  const feu = clicsPotentiel < H.clicsMax[0] ? "rouge" : clicsPotentiel < H.clicsMax[1] ? "jaune" : "vert";
+  const raisons = [
+    "Marché : environ " + sig2(Vf).toLocaleString("fr-CA") + " recherches par mois au Québec où la personne veut acheter, souscrire ou demander un prix.",
+    "Coût par clic moyen : environ " + cpc.toFixed(2).replace(".", ",") + " $.",
+  ];
+  if (feu === "rouge") raisons.push("Le volume d'achat est faible : même une fois le compte mature, il resterait peu de clics par mois. Mieux vaut des mots-clés très précis qu'un gros budget.");
+  else if (feu === "jaune") raisons.push("Marché de taille moyenne : il faut viser juste (peu de campagnes, mots-clés précis) pour que chaque clic compte.");
+  else raisons.push("Le volume d'achat est suffisant pour que Google apprenne et optimise.");
+  if (landing === "faible") raisons.push("Votre site n'a pas encore de page dédiée par service avec formulaire ou téléphone cliquable : à corriger avant de lancer, sinon les clics se perdent.");
+  else if (landing === "moyen") raisons.push("Votre site a une partie de ce qu'il faut (page de service, formulaire ou téléphone cliquable) : des pages dédiées par service amélioreront les résultats.");
+  else raisons.push("Votre site a déjà des pages de service avec formulaire et téléphone cliquable : bonne base de départ.");
+  const rangFeu = { vert: 0, jaune: 1, rouge: 2 };
+  const feuFinal = landing === "faible" && rangFeu[feu] < 1 ? "jaune" : feu;
 
-  const marchePetit = plafondClics < clicsPlancher * 0.4, marcheEtroit = !marchePetit && plafondClics < clicsPlancher;
-  raisons.push("Marché : environ " + V.toLocaleString("fr-CA") + " recherches par mois liées à vos services au Québec, dont " + R0(Vf).toLocaleString("fr-CA") + " avec une intention d'achat claire.");
-  raisons.push("Coût par clic moyen : environ " + cpc.toFixed(2).replace(".", ",") + " $.");
-  if (marchePetit) { baisse("rouge"); raisons.push("Le volume est trop faible pour absorber même un budget minimal de " + H.plancherBudget.toLocaleString("fr-CA") + " $ par mois sans payer cher pour peu de clics."); }
-  if (marcheEtroit) { baisse("jaune"); raisons.push("Marché étroit : même au maximum, les recherches de vos services ne permettent qu'environ " + R0(plafondClics) + " clics par mois. Il faut viser juste (peu de campagnes, mots-clés précis) plutôt que dépenser plus."); }
-  if (!marchePetit && leadsMid < 5) { baisse("jaune"); raisons.push("Au palier de départ, environ " + p1.leads[0] + " à " + p1.leads[1] + " contacts par mois : trop peu pour que Google apprenne vite. Les premiers mois serviront à tester, avec des mots-clés très précis."); }
-  else if (!marchePetit && leadsMid < H.conversionsMin) { baisse("jaune"); raisons.push("Le palier de départ donne environ " + p1.leads[0] + " à " + p1.leads[1] + " contacts par mois : sous les " + H.conversionsMin + " d'un bon départ. Il faudra viser le palier suivant pour que Google optimise seul."); }
-  else if (!marchePetit) raisons.push("Le palier de départ vise " + p1.leads[0] + " à " + p1.leads[1] + " contacts par mois : assez pour que Google optimise.");
-  if (landing === "faible") { baisse("jaune"); raisons.push("Votre site n'a pas encore de page dédiée par service avec formulaire ou téléphone cliquable : on estime moins de contacts par clic (2 à 3 %) tant que ce n'est pas corrigé."); }
-  else if (landing === "moyen") raisons.push("Votre site a une partie de ce qu'il faut (page de service, formulaire ou téléphone cliquable) : on estime 3 à 5 % de contacts par clic.");
-  else raisons.push("Votre site a des pages de service avec formulaire et téléphone cliquable : on estime 5 à 7 % de contacts par clic.");
-  if (coutClient && coutClient > 2000) { baisse("jaune"); raisons.push("Un nouveau client vous coûterait environ " + coutClient.toLocaleString("fr-CA") + " $ en publicité : rentable seulement si un client vaut nettement plus."); }
-  else if (coutClient) raisons.push("Un nouveau client vous coûterait environ " + coutClient.toLocaleString("fr-CA") + " $ en publicité (1 contact sur 5 devient client). Si un client vous rapporte davantage, la pub est rentable.");
-
-  const titres = { vert: "Oui, Google Ads vaut le coup pour votre métier au Québec", jaune: "Oui, à certaines conditions", rouge: "Le volume est trop faible pour que Google Ads vaille le coup à ce stade" };
+  const titres = { vert: "Oui, Google Ads vaut le coup pour votre métier au Québec", jaune: "Oui, à certaines conditions", rouge: "Le volume d'achat est trop faible pour que Google Ads vaille le coup à ce stade" };
   return {
-    verdict: { feu, titre: titres[feu], raisons, coutClient },
+    verdict: { feu: feuFinal, titre: titres[feuFinal], raisons },
     architecture: { campagnes },
-    paliers,
-    hypotheses: {
-      clientele: type, ctr, landing, tauxConv: conv, closing: H.closing, cpc: Math.round(cpc * 100) / 100,
-      partImpressions: H.partImpressions, plancherBudget: H.plancherBudget, margeCpc: H.marge,
-    },
+    phases,
+    cpcMoyen: Math.round(cpc * 100) / 100,
+    noteDepart: "Si votre compte a déjà un suivi de conversions avec de l'historique, on saute le démarrage et on commence directement par « Maximiser les conversions ».",
   };
 }
