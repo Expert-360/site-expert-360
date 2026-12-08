@@ -18,17 +18,17 @@ async function prevision(token, kws, lang, matchType, budgetJour, cpcMax) {
       currencyCode: "CAD",
       forecastPeriod: { startDate: f(d), endDate: f(fin) },
       campaign: {
-        keywordPlanNetwork: "GOOGLE_SEARCH",
         languageConstants: [lang],
-        geoModifiers: [{ geoTargetConstant: "geoTargetConstants/20123" }],
+        geoTargetConstants: ["geoTargetConstants/20123"],
         biddingStrategy: { manualCpcBiddingStrategy: { dailyBudgetMicros: micros(budgetJour), maxCpcBidMicros: micros(cpcMax) } },
-        adGroups: [{ maxCpcBidMicros: micros(cpcMax), biddableKeywords: kws.map((k) => ({ keyword: { text: k, matchType }, maxCpcBidMicros: micros(cpcMax) })) }],
+        adGroups: [{ keywords: kws.map((k) => ({ text: k, matchType })) }],
       },
     }),
   });
   const t = await r.text();
   if (!r.ok) return { erreur: r.status, detail: t.slice(0, 2500) };
   const m = (JSON.parse(t).campaignForecastMetrics) || {};
+  m.cpc = Number(m.averageCpcMicros || 0) / 1e6;
   return { impressions: Number(m.impressions || 0), clics: Number(m.clicks || 0), cout: Number(m.costMicros || 0) / 1e6, brut: m };
 }
 export default async (req) => {
