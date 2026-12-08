@@ -328,8 +328,19 @@ body{background:#fff !important}
 .sec-head{margin-bottom:clamp(28px,4vw,48px)}
 .audit-steps li{margin:0}
 @media (max-width:600px){body:has(#audit-result:not([hidden])) .site-footer{padding-bottom:calc(36px + 84px)}}
-.agent-card{display:flex;gap:14px;align-items:flex-start;text-align:left;max-width:580px;width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:-4px}
-.agent-card p{margin:0;font-size:15.5px;line-height:1.45;color:var(--navy)}.agent-card p span{color:var(--muted)}
+.agent-card{display:flex;gap:16px;align-items:flex-start;text-align:left;max-width:640px;width:100%;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-top:-4px;box-sizing:border-box}
+.agent-body{min-width:0}
+.agent-name{margin:0 0 6px;font-size:15px;color:var(--navy)}
+.agent-line{margin:0 0 6px;font-size:16.5px;line-height:1.5;color:var(--muted)}
+.agent-line:nth-of-type(4){color:var(--navy);font-weight:700;margin-top:10px}
+.agent-line.is-typing::after{content:"";display:inline-block;width:2px;height:1.05em;background:#FA7119;margin-left:2px;vertical-align:-2px;animation:agentblink 1s steps(1) infinite}
+@keyframes agentblink{50%{opacity:0}}
+.agent-list{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px;color:var(--navy)}
+.agent-list li{display:inline-flex;align-items:center;gap:8px;transition:opacity .3s,transform .3s}
+.agent-list li.hid{opacity:0;transform:translateY(4px)}
+.agent-list .ck{color:var(--blue);font-weight:800}
+@media (max-width:600px){.agent-card{padding:16px;gap:12px}.agent-line{font-size:15.5px}.agent-list{flex-direction:column;gap:2px}}
+@media (prefers-reduced-motion:reduce){.agent-list li{transition:none}.agent-line.is-typing::after{animation:none}}
 .agent-av{flex:0 0 40px;height:40px;border-radius:50%;background:#0E2A3B;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:10px 0 9px;box-sizing:border-box}
 .agent-av i{display:block;width:5px;border-radius:2px}.agent-av i:nth-child(1){height:11px;background:#FA7119}.agent-av i:nth-child(2){height:20px;background:#2D82AB}.agent-av i:nth-child(3){height:15px;background:#FEB412}
 .ria-agent{font-size:.92rem;color:#5b6773;margin:0 0 8px}
@@ -398,16 +409,17 @@ html,body{overflow-x:hidden}
 <div class="audit-intro">
 <!-- MODIF 1 : fil d'Ariane supprimé (le JSON-LD BreadcrumbList reste en place pour le SEO) -->
 <h1 class="display h1-sm">Votre secteur a-t-il du potentiel <span class="accent">sur Google&nbsp;Ads&nbsp;?</span></h1>
-<div class="agent-card"><span class="agent-av" aria-hidden="true"><i></i><i></i><i></i></span><p><b>Insight360</b> · agent IA d’Expert 360<br><span>Entrez votre site : je comprends votre métier, puis je regarde ce que Google Ads montre pour votre secteur au Québec.</span></p></div>
-<!-- MODIF 3 : ancien paragraphe remplacé par des bénéfices scannables -->
-<div class="audit-benefits">
-<p class="audit-benefits-lead">En 15 secondes, découvrez&nbsp;:</p>
-<ul class="audit-benefits-list">
-<li><span class="ck" aria-hidden="true">✓</span>Volume de recherche au Québec</li>
-<li><span class="ck" aria-hidden="true">✓</span>Coût par clic estimé</li>
-<li><span class="ck" aria-hidden="true">✓</span>Saisonnalité et régions</li>
-</ul>
+<div class="agent-card" id="agent-card" role="group" aria-label="Présentation d’Insight360">
+<span class="agent-av" aria-hidden="true"><i></i><i></i><i></i></span>
+<div class="agent-body">
+<p class="agent-name"><b>Insight360</b> · agent IA d’Expert 360</p>
+<p class="agent-line" data-t>Bonjour, je suis Insight360.</p>
+<p class="agent-line" data-t>Entrez l’adresse de votre site : je comprends votre métier, puis j’analyse ce que Google Ads montre pour votre secteur au Québec.</p>
+<p class="agent-line" data-t>En 15 secondes, je vous donne&nbsp;:</p>
+<ul class="agent-list"><li><span class="ck" aria-hidden="true">✓</span>Volume de recherche au Québec</li><li><span class="ck" aria-hidden="true">✓</span>Coût par clic estimé</li><li><span class="ck" aria-hidden="true">✓</span>Saisonnalité et régions</li></ul>
 </div>
+</div>
+
 <form id="audit-form" class="audit-form" novalidate>
 <label class="sr-only" for="audit-url">Adresse de votre site web</label>
 <input id="audit-url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="votresite.ca" required>
@@ -545,6 +557,17 @@ html,body{overflow-x:hidden}
 </div>
 </section>
 
+<script>
+(function(){var c=document.getElementById('agent-card');if(!c)return;
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var lines=[].slice.call(c.querySelectorAll('[data-t]')),items=[].slice.call(c.querySelectorAll('.agent-list li')),texts=lines.map(function(l){return l.textContent;}),done=false,timers=[];
+c.style.minHeight=c.offsetHeight+'px';lines.forEach(function(l){l.textContent='';});items.forEach(function(li){li.classList.add('hid');});c.setAttribute('aria-busy','true');
+function finish(){if(done)return;done=true;timers.forEach(clearTimeout);lines.forEach(function(l,i){l.textContent=texts[i];l.classList.remove('is-typing');});items.forEach(function(li){li.classList.remove('hid');});c.removeAttribute('aria-busy');c.style.minHeight='';}
+function reveal(k){if(done)return;if(k>=items.length){finish();return;}items[k].classList.remove('hid');timers.push(setTimeout(function(){reveal(k+1);},260));}
+function type(i){if(done)return;if(i>=lines.length){reveal(0);return;}var l=lines[i],t=texts[i],n=0;l.classList.add('is-typing');(function step(){if(done)return;n++;l.textContent=t.slice(0,n);if(n<t.length){timers.push(setTimeout(step,16));}else{l.classList.remove('is-typing');timers.push(setTimeout(function(){type(i+1);},220));}})();}
+['pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,finish,{once:true});});
+timers.push(setTimeout(function(){type(0);},350));})();
+</script>
 </main>
 <dialog id="mail-dialog" class="mail-dialog" aria-labelledby="mail-title">
 <form id="mail-form" novalidate>
@@ -575,6 +598,6 @@ html,body{overflow-x:hidden}
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=50" defer></script>
+<script src="/audit.js?v=51" defer></script>
 </body>
 </html>
