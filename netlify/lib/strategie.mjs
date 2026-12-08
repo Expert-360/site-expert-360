@@ -120,6 +120,11 @@ export function calculerStrategie(d) {
   // La marque (peu chère, très convertissante) démarre dès le départ ; elle n'entre pas dans l'objectif de clics.
   campagnes.filter((c) => /Marque/.test(c.nom)).forEach((c) => { c.palier = noms[0]; });
 
+  // Coût par clic affiché : le bas de la fourchette d'enchères de Google (le haut est le prix du haut de page, le coût réellement payé est plus proche du bas : comptes réels ≈ 4,70 $ pour un bas de fourchette ≈ 5 $).
+  const cb = cpcMoyen2(principales.map((c) => ({ cpc: c.cpc, poids: c.volume })));
+  const cpcAff = cb ? Math.round(Math.max(0.3, cb[0]) * 2) / 2 : Math.round(cpc * 0.5 * 2) / 2;
+  const cpcHaut = cb ? Math.round(cb[1]) : null;
+
   // Objectifs de clics : calculés sur les campagnes actives à chaque phase (la marque n'est pas une recherche d'achat).
   const actives = (i) => principales.filter((c) => noms.indexOf(c.palier) <= i).reduce((t, c) => t + c.volume, 0);
   const avecPot = principales.length > 0 && principales.every((c) => c.potentiel);
@@ -158,7 +163,7 @@ export function calculerStrategie(d) {
   const feu = clicsPotentiel < H.clicsMax[1] ? "jaune" : "vert";
   const raisons = [
     "Marché : environ " + sig2(principales.reduce((t, c) => t + c.volume, 0) || Vf).toLocaleString("fr-CA") + " recherches par mois au Québec où la personne veut acheter, souscrire ou demander un prix.",
-    "Coût par clic moyen : environ " + cpc.toFixed(2).replace(".", ",") + " $.",
+    "Coût par clic moyen estimé : environ " + cpcAff.toFixed(2).replace(".", ",") + " $" + (cpcHaut && cpcHaut > cpcAff * 1.3 ? " (les enchères de Google en haut de page vont jusqu'à " + cpcHaut + " $ pour les recherches les plus disputées)." : "."),
   ];
   if (avecPot && !niche) raisons.splice(1, 0, "Potentiel de trafic à maturité : environ " + clicsC[2].toLocaleString("fr-CA") + " clics par mois. C'est le maximum atteignable avec un budget suffisant : le nombre de clics réel dépend du budget (clics ≈ budget ÷ coût par clic). Ordre de grandeur à partir des prévisions de Google, à confirmer au lancement.");
   if (niche) raisons.push("Marché de niche : la demande est peu visible dans les outils de Google, qui sous-estiment les recherches spécialisées. Mieux vaut des mots-clés très précis et un budget de test qu'un gros budget.");
@@ -174,7 +179,8 @@ export function calculerStrategie(d) {
     verdict: { feu: feuFinal, titre: titres[feuFinal], raisons },
     architecture: { campagnes, sansVolume },
     phases,
-    cpcMoyen: Math.round(cpc * 100) / 100,
+    cpcMoyen: cpcAff,
+    cpcHaut,
     calendrier: calendrier(d, limite),
   };
 }

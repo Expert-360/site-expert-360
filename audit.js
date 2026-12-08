@@ -556,7 +556,7 @@
     h += '<div class="ria-kpis ria-kpis4">' +
       (vol ? tuile(nf.format(sig2(vol)), 'recherches d’achat par mois') : '') +
       (cl ? tuile('≈ ' + nf.format(cl), 'clics potentiels par mois') : '') +
-      (st && st.cpcMoyen ? tuile(money(st.cpcMoyen), 'coût par clic moyen') : '') +
+      (st && st.cpcMoyen ? tuile('≈ ' + money(st.cpcMoyen), 'coût par clic moyen estimé') : '') +
       (conc ? tuile(conc, 'concurrence') : '') + '</div></div>';
     return h;
   }
