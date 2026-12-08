@@ -77,6 +77,34 @@ async function keywordIdeas(token, seed, lang = LANG_FR) {
   return (await r.json()).results || [];
 }
 
+
+// Prévision Google (Keyword Planner, onglet « Prévisions ») : clics mensuels pour un panier de mots-clés au Québec,
+// sans plafond de budget (on veut la demande, pas la dépense). Expression = bas, large = haut.
+async function forecastClics(token, kws, lang, matchType, cpcMax) {
+  if (!kws.length) return null;
+  const cid = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
+  const d = new Date(); d.setUTCMonth(d.getUTCMonth() + 1, 1);
+  const fin = new Date(d); fin.setUTCMonth(fin.getUTCMonth() + 1, 0);
+  const micros = (v) => String(Math.round(v * 1e6));
+  const r = await fetch(`${API}/customers/${cid}:generateKeywordForecastMetrics`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "login-customer-id": cid, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      currencyCode: "CAD",
+      forecastPeriod: { startDate: d.toISOString().slice(0, 10), endDate: fin.toISOString().slice(0, 10) },
+      campaign: {
+        languageConstants: [lang],
+        geoTargetConstants: [GEO_QUEBEC],
+        biddingStrategy: { manualCpcBiddingStrategy: { dailyBudgetMicros: micros(1000), maxCpcBidMicros: micros(cpcMax) } },
+        adGroups: [{ keywords: kws.slice(0, 80).map((text) => ({ text, matchType })) }],
+      },
+    }),
+  });
+  if (!r.ok) throw new Error("forecast:" + r.status);
+  const m = (await r.json()).campaignForecastMetrics || {};
+  return { clics: Math.round(Number(m.clicks || 0)), cpc: m.averageCpcMicros ? Math.round(Number(m.averageCpcMicros) / 1e4) / 100 : null };
+}
+
 function toIdea(res, lang = "fr") {
   const m = res.keywordIdeaMetrics || {};
   const months = new Array(12).fill(null);
@@ -593,6 +621,31 @@ export default async (req) => {
             volumeFr: ks.filter((k) => k.lang !== "en").reduce((t, k) => t + k.volume, 0), volumeEn: ks.filter((k) => k.lang === "en").reduce((t, k) => t + k.volume, 0),
             exemplesFr: ks.filter((k) => k.lang !== "en").slice(0, 4).map((k) => k.keyword), exemplesEn: ks.filter((k) => k.lang === "en").slice(0, 4).map((k) => k.keyword) };
         }).filter((x) => x.volume > 0).sort((x, y) => y.volume - x.volume);
+        // Prévision Google par service et par langue (recherches d'achat seulement). En cas d'échec, la stratégie retombe sur le volume.
+        try {
+          const paniers = profil.services.map((sv, n) => {
+            const ks = cands.filter((k, i) => tri.garder.has(i) && tri.service.get(i) === n && tri.intention.get(i) === 2);
+            const cap = Math.min(80, Math.max(5, Math.round(Math.max(0, ...ks.map((k) => k.high || 0)) * 1.3)));
+            return { nom: sv.nom, cap, fr: ks.filter((k) => k.lang !== "en").map((k) => k.keyword), en: ks.filter((k) => k.lang === "en").map((k) => k.keyword) };
+          });
+          const taches = [];
+          for (const p of paniers) for (const lg of ["fr", "en"]) for (const mt of ["PHRASE", "BROAD"]) {
+            if (p[lg].length) taches.push(forecastClics(token, p[lg], lg === "fr" ? LANG_FR : LANG_EN, mt, p.cap).then((v) => ({ nom: p.nom, lg, mt, v })).catch(() => null));
+          }
+          const res = (await Promise.race([Promise.all(taches), new Promise((ok) => setTimeout(() => ok([]), 6000))])).filter(Boolean);
+          for (const sv of ia.services) {
+            const ligne = (lg) => {
+              const ph = res.find((x) => x.nom === sv.nom && x.lg === lg && x.mt === "PHRASE");
+              const br = res.find((x) => x.nom === sv.nom && x.lg === lg && x.mt === "BROAD");
+              if (!ph || !br || !ph.v || !br.v) return null;
+              const bas = Math.min(ph.v.clics, br.v.clics), haut = Math.max(ph.v.clics, br.v.clics);
+              return { bas, haut, cpc: br.v.cpc || ph.v.cpc };
+            };
+            const fr = ligne("fr"), en = ligne("en");
+            if (fr || en) sv.prevision = { fr, en };
+          }
+          ia.previsionOk = ia.services.some((x) => x.prevision);
+        } catch (e) { console.error("analyse:prevision", site.host, String(e.message || e)); }
         const horsSujet = cands.filter((k) => !gardes.includes(k)).concat(filtre.ecartes);
         ia.rejetes += filtre.ecartes.length;
         ia.volumeRejete += filtre.ecartes.reduce((t, k) => t + k.volume, 0);
