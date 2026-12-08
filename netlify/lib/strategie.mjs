@@ -11,6 +11,7 @@ export const HYPOTHESES = {
   marge: 0.15,                     // fourchette de l'objectif : ± 15 %
   clicsApprentissage: 100,         // clics par mois sous lesquels Google apprend lentement : la phase de démarrage sera plus longue
   clicsMax: [50, 150],             // objectif de la phase 3 sous 50 : volume trop faible ; sous 150 : à certaines conditions
+  portee: [2, 4],                  // la prévision Google sous-estime la portée réelle : constatée entre 2 et 4 fois sur des comptes réels (hypothèse, à revoir avec plus de comptes)
   seuilCampagne: 150,              // recherches d'achat par mois pour justifier une campagne à part (à 9 $ le clic, 50 recherches donnent 1 ou 2 clics)
 };
 
@@ -19,6 +20,7 @@ const MOTS_EN = new Set(["insurance", "travel", "health", "life", "term", "emplo
 const estAnglais = (t) => String(t || "").toLowerCase().split(/[^a-zà-ÿ]+/).some((w) => MOTS_EN.has(w));
 
 const R0 = (n) => Math.round(n);
+const sommePor = (l) => { const a = l.filter(Boolean); return a.length ? [a.reduce((t, x) => t + x[0], 0), a.reduce((t, x) => t + x[1], 0)] : null; };
 // Objectifs et volumes arrondis : Google donne des moyennes, un chiffre trop précis serait trompeur.
 const arrondi = (n) => (n < 100 ? Math.max(5, Math.round(n / 5) * 5) : Math.round(n / 10) * 10);
 const sig2 = (n) => { if (n < 100) return Math.round(n / 5) * 5; const d = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / d) * d; };
@@ -74,19 +76,22 @@ export function calculerStrategie(d) {
     const exEn = sait ? (x.exemplesEn || []) : (x.recherches || []).filter((r) => estAnglais(r));
     const volFr = sait ? x.volumeFr : (exEn.length && !exFr.length ? 0 : x.volume);
     const achatFr = R0(volFr * ratio(x)), achatEn = sait ? R0((x.volumeEn || 0) * ratio(x)) : 0;
-    return { ...x, exFr, exEn, achatFr, achatEn, cpcFrP: { cpc: x.cpcFr || null, poids: achatFr }, cpcEnP: { cpc: x.cpcEn || null, poids: achatEn } };
+    // Clics potentiels (prévision Google, expression = bas, large = haut) × coefficient de portée. Sans prévision : repli sur le volume × part × taux de clic.
+    const pv = x.prevision || {};
+    const por = (l) => (l ? [l.bas * H.portee[0], l.haut * H.portee[1]] : null);
+    return { ...x, exFr, exEn, achatFr, achatEn, porFr: por(pv.fr), porEn: por(pv.en), cpcFrP: { cpc: x.cpcFr || null, poids: achatFr }, cpcEnP: { cpc: x.cpcEn || null, poids: achatEn } };
   });
   const fr = avecLangue.filter((x) => x.achatFr > 0).sort((a, b) => b.achatFr - a.achatFr);
   let grands = fr.filter((x) => x.achatFr >= H.seuilCampagne);
   if (!grands.length) grands = fr.slice(0, 2);   // petit marché : on garde au moins les deux plus gros services
   const petits = fr.filter((x) => !grands.includes(x));
   const inclus = new Set();
-  const campagnes = grands.slice(0, 5).map((x) => { inclus.add(x.nom); return { nom: x.nom, langue: "fr", volume: x.achatFr, groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom], cpc: x.cpcFr || null, note: "" }; });
+  const campagnes = grands.slice(0, 5).map((x) => { inclus.add(x.nom); return { nom: x.nom, langue: "fr", volume: x.achatFr, groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom], cpc: x.cpcFr || null, potentiel: x.porFr, note: "" }; });
   const reste = grands.slice(5).concat(petits);
   const volReste = reste.reduce((t, x) => t + x.achatFr, 0);
   if (volReste >= H.seuilCampagne) {
     reste.forEach((x) => inclus.add(x.nom));
-    campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), cpc: cpcMoyen2(reste.map((x) => x.cpcFrP)), note: "" });
+    campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), cpc: cpcMoyen2(reste.map((x) => x.cpcFrP)), potentiel: sommePor(reste.map((x) => x.porFr)), note: "" });
   }
   const achatFrTotal = fr.reduce((t, x) => t + x.achatFr, 0);
   const lg = d.apercu.langues || {};
@@ -94,7 +99,7 @@ export function calculerStrategie(d) {
   const achatEn = sansLangue ? R0((lg.en || 0) * (Vf / V)) : avecLangue.reduce((t, x) => t + x.achatEn, 0);
   if (achatEn >= H.seuilCampagne && achatEn / (achatEn + achatFrTotal || 1) >= 0.15) {
     const exEn = [...new Set(avecLangue.flatMap((x) => x.exEn))].slice(0, 4);
-    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: achatEn, cpc: cpcMoyen2(avecLangue.map((x) => x.cpcEnP)), groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
+    campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: achatEn, potentiel: sommePor(avecLangue.map((x) => x.porEn)), cpc: cpcMoyen2(avecLangue.map((x) => x.cpcEnP)), groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
   }
   if (((d.rapport && d.rapport.recherchesMarque) || 0) >= 30) campagnes.push({ nom: "Marque (protection)", langue: "fr", volume: d.rapport.recherchesMarque, groupes: ["Nom de l'entreprise"], note: "Recherches sur le nom de l'entreprise : petit budget, CPC plafonné." });
   if (!campagnes.length) campagnes.push({ nom: p.metier || "Services", langue: "fr", volume: R0(Vf), groupes: services.slice(0, 4).map((x) => x.nom), note: "" });
@@ -107,12 +112,20 @@ export function calculerStrategie(d) {
 
   // Objectifs de clics : calculés sur les campagnes actives à chaque phase (la marque n'est pas une recherche d'achat).
   const actives = (i) => principales.filter((c) => noms.indexOf(c.palier) <= i).reduce((t, c) => t + c.volume, 0);
-  const objectif = (i) => { const b = actives(i) * H.partImpressions[i] * ctr; return [arrondi(b * (1 - H.marge)), arrondi(b * (1 + H.marge))]; };
+  const avecPot = principales.length > 0 && principales.every((c) => c.potentiel);
+  const potActif = (i, k) => principales.filter((c) => noms.indexOf(c.palier) <= i).reduce((t, c) => t + c.potentiel[k], 0);
+  const objectif = (i) => {
+    if (avecPot) return [arrondi(potActif(i, 0) * H.partImpressions[i]), arrondi(potActif(i, 1) * H.partImpressions[i])];
+    const b = actives(i) * H.partImpressions[i] * ctr; return [arrondi(b * (1 - H.marge)), arrondi(b * (1 + H.marge))];
+  };
   const clics = [0, 1, 2].map(objectif);
   for (let i = 1; i < 3; i++) { if (clics[i][0] < clics[i - 1][0]) clics[i][0] = clics[i - 1][0]; if (clics[i][1] < clics[i - 1][1]) clics[i][1] = clics[i - 1][1]; }
+  const clicsPotentiel = clics[2][1];
+  const niche = clicsPotentiel < H.clicsMax[0];
   const limite = clics[0][1] < H.clicsApprentissage;   // trop peu de clics pour que Google apprenne vite
   const durees = limite ? ["Semaines 1 à 12", "Mois 4 à 8", "Mois 8 et plus"] : ["Semaines 1 à 6", "Mois 2 à 4", "Mois 4 et plus"];
   const de = (i) => principales.filter((c) => c.palier === noms[i]).map((c) => c.nom).concat(i === 0 ? campagnes.filter((c) => /Marque/.test(c.nom)).map((c) => c.nom) : []);
+  campagnes.forEach((c) => { c.potentiel = c.potentiel ? [arrondi(c.potentiel[0]), arrondi(c.potentiel[1])] : null; });
   const phases = [
     { nom: noms[0], duree: durees[0], strategie: "Maximiser les clics", clics: clics[0], campagnes: de(0), verbe: "Lancer",
       but: "Récolter des données : quelles recherches sont tapées, quelles annonces sont cliquées. Un plafond de coût par clic garde le contrôle." },
@@ -122,17 +135,20 @@ export function calculerStrategie(d) {
       but: "Piloter le coût par contact avec un CPA cible fixé sur le coût réel observé." },
   ];
 
+  if (niche) phases.forEach((ph) => { ph.clics = null; });
+
   // Services du site sans assez de recherches d'achat pour justifier une campagne.
   const sansVolume = (p.services || []).map((x) => x.nom).filter((n) => n && !inclus.has(n));
 
   // Verdict de viabilité : volume d'achat et coût par clic seulement (aucun coût par contact ou par client).
-  const clicsPotentiel = clics[2][1];
-  const feu = clicsPotentiel < H.clicsMax[0] ? "rouge" : clicsPotentiel < H.clicsMax[1] ? "jaune" : "vert";
+  // Jamais de « non » fondé sur le volume mesuré : les outils de Google sous-estiment les marchés spécialisés. Un petit volume donne un « marché de niche ».
+  const feu = clicsPotentiel < H.clicsMax[1] ? "jaune" : "vert";
   const raisons = [
     "Marché : environ " + sig2(principales.reduce((t, c) => t + c.volume, 0) || Vf).toLocaleString("fr-CA") + " recherches par mois au Québec où la personne veut acheter, souscrire ou demander un prix.",
     "Coût par clic moyen : environ " + cpc.toFixed(2).replace(".", ",") + " $.",
   ];
-  if (feu === "rouge") raisons.push("Le volume d'achat est faible : même une fois le compte mature, il resterait peu de clics par mois. Mieux vaut des mots-clés très précis qu'un gros budget.");
+  if (avecPot && !niche) raisons.splice(1, 0, "Potentiel de trafic à maturité : environ " + clics[2][0].toLocaleString("fr-CA") + " à " + clics[2][1].toLocaleString("fr-CA") + " clics par mois (estimation à partir des prévisions de Google, à confirmer au lancement).");
+  if (niche) raisons.push("Marché de niche : la demande est peu visible dans les outils de Google, qui sous-estiment les recherches spécialisées. Mieux vaut des mots-clés très précis et un budget de test qu'un gros budget.");
   else if (feu === "jaune") raisons.push("Marché de taille moyenne : il faut viser juste (peu de campagnes, mots-clés précis) pour que chaque clic compte.");
   else raisons.push("Le volume d'achat est suffisant pour que Google apprenne et optimise.");
   if (landing === "faible") raisons.push("Nous n'avons pas détecté de page dédiée par service avec formulaire ou téléphone cliquable sur votre site : à vérifier avant de lancer, sinon les clics se perdent.");
@@ -140,7 +156,7 @@ export function calculerStrategie(d) {
   else raisons.push("Nous avons détecté des pages de service avec formulaire et téléphone cliquable : bonne base de départ.");
   const feuFinal = landing === "faible" && feu === "vert" ? "jaune" : feu;
 
-  const titres = { vert: "Oui, Google Ads vaut le coup pour votre métier au Québec", jaune: "Oui, à certaines conditions", rouge: "Le volume d'achat est trop faible pour que Google Ads vaille le coup à ce stade" };
+  const titres = { vert: "Oui, Google Ads vaut le coup pour votre métier au Québec", jaune: niche ? "Marché de niche : à tester avec un budget prudent" : "Oui, à certaines conditions", rouge: "" };
   return {
     verdict: { feu: feuFinal, titre: titres[feuFinal], raisons },
     architecture: { campagnes, sansVolume },

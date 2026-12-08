@@ -348,7 +348,7 @@ export default async (req) => {
   if (profil && body.fresh !== true) {
     const memo = await lire(cle);
     // Une analyse en mémoire d'un ancien format (v < 2 : pas de séparation fr/en par service, pas de tri par intention d'achat) est refaite.
-    if (memo && memo.donnees && memo.donnees.apercu && memo.donnees.v === 2) return json({ ...epurer(memo.donnees), cache: memo.t });
+    if (memo && memo.donnees && memo.donnees.apercu && memo.donnees.v === 3) return json({ ...epurer(memo.donnees), cache: memo.t });
   }
 
   // 1. Le métier : ce que le site vend, lu dans son titre, sa description, ses titres et son menu.
@@ -745,7 +745,7 @@ export default async (req) => {
   });
 
   const reponse = {
-    v: 2,
+    v: 3,
     site: site.host,
     zone: "Québec",
     metier,
