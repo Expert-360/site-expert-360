@@ -175,7 +175,7 @@ export function calculerStrategie(d) {
   else raisons.push("Nous avons détecté des pages de service avec formulaire et téléphone cliquable : bonne base de départ.");
   const feuFinal = landing === "faible" && feu === "vert" ? "jaune" : feu;
 
-  const titres = { vert: "Oui, Google Ads vaut le coup pour votre métier au Québec", jaune: niche ? "Marché de niche : à tester avec un budget prudent" : "Oui, à certaines conditions", rouge: "" };
+  const titres = { vert: "Ce que disent les données de Google Ads pour votre secteur au Québec", jaune: "Ce que disent les données de Google Ads pour votre secteur au Québec", rouge: "" };
   return {
     verdict: { feu: feuFinal, titre: titres[feuFinal], raisons },
     architecture: { campagnes, sansVolume },

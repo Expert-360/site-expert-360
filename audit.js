@@ -490,7 +490,7 @@
   function strategieHtml(st) {
     if (!st) return '';
     var v = st.verdict;
-    var h = '<div class="ria-card ria-feu ria-feu-' + esc(v.feu) + '"><p class="ria-feu-titre">' + esc(v.titre) + '</p><ul>' +
+    var h = '<div class="ria-card ria-feu"><p class="ria-feu-titre">' + esc(v.titre) + '</p><ul>' +
       v.raisons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></div>';
     var camps = (st.architecture && st.architecture.campagnes) || [];
     var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th class="n">Clics potentiels / mois</th><th class="n">CPC</th><th>Groupes d’annonces</th></tr>' +
@@ -507,7 +507,7 @@
         '</ul></div>';
     }).join('') + '</div>';
     var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Clics potentiels : maximum atteignable avec un budget suffisant. Le nombre de clics réel dépend du budget (clics ≈ budget ÷ coût par clic). Ordre de grandeur à partir des prévisions de Google, à confirmer au lancement. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat.' + (st.calendrier ? ' ' + esc(st.calendrier) : '') + '</p>';
-    return sec('04', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
+    return sec('04', 'Stratégie recommandée', '<h4 class="ria-h4">Ce que montrent les données</h4>' + h +
       '<h4 class="ria-h4">Architecture recommandée</h4>' + arch +
       '<h4 class="ria-h4">Trois phases : de l’apprentissage à la stabilisation</h4>' + ph + cpc);
   }
@@ -545,7 +545,7 @@
   }
   function resumeHtml(p, kws) {
     var st = data.strategie, h = '<div class="ria-resume">';
-    if (st && st.verdict) h += '<p class="ria-verdict ria-verdict-' + esc(st.verdict.feu) + '">' + esc(st.verdict.titre) + '</p>';
+    if (st && st.verdict) h += '<p class="ria-verdict">' + esc(st.verdict.titre) + '</p>';
     var camps = ((st && st.architecture && st.architecture.campagnes) || []).filter(function (c) { return !/Marque/.test(c.nom); });
     var vol = camps.reduce(function (t, c) { return t + (c.volume || 0); }, 0);
     var ph = st && st.phases && st.phases[2], cl = ph && ph.clics ? (Array.isArray(ph.clics) ? ph.clics[0] : ph.clics) : null;
