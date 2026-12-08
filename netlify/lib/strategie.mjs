@@ -12,7 +12,10 @@ export const HYPOTHESES = {
   clicsApprentissage: 100,         // clics par mois sous lesquels Google apprend lentement : la phase de démarrage sera plus longue
   clicsMax: [50, 150],             // objectif de la phase 3 sous 50 : volume trop faible ; sous 150 : à certaines conditions
   portee: [2, 4],                  // la prévision Google sous-estime la portée réelle : constatée entre 2 et 4 fois sur des comptes réels (hypothèse, à revoir avec plus de comptes)
-  seuilCampagne: 150,              // recherches d'achat par mois pour justifier une campagne à part (à 9 $ le clic, 50 recherches donnent 1 ou 2 clics)
+  seuilCampagne: 150,              // (repli sans prévision) recherches d'achat par mois pour une campagne à part
+  clicsCampagne: 40,               // clics potentiels (haut de la fourchette) pour justifier une campagne à part
+  clicsAnglais: 30,                // idem pour la campagne en anglais
+  repli: [0.15, 0.4],              // sans prévision Google : clics potentiels = volume d'achat × cette fourchette (constatée sur des comptes réels)              // recherches d'achat par mois pour justifier une campagne à part (à 9 $ le clic, 50 recherches donnent 1 ou 2 clics)
 };
 
 // Mots anglais : sert seulement quand l'analyse en mémoire ne sépare pas encore les langues par service.
@@ -79,17 +82,18 @@ export function calculerStrategie(d) {
     // Clics potentiels (prévision Google, expression = bas, large = haut) × coefficient de portée. Sans prévision : repli sur le volume × part × taux de clic.
     const pv = x.prevision || {};
     const por = (l) => (l ? [l.bas * H.portee[0], l.haut * H.portee[1]] : null);
-    return { ...x, exFr, exEn, achatFr, achatEn, porFr: por(pv.fr), porEn: por(pv.en), cpcFrP: { cpc: x.cpcFr || null, poids: achatFr }, cpcEnP: { cpc: x.cpcEn || null, poids: achatEn } };
+    return { ...x, exFr, exEn, achatFr, achatEn, porFr: por(pv.fr) || (achatFr > 0 ? [achatFr * H.repli[0], achatFr * H.repli[1]] : null), porEn: por(pv.en) || (achatEn > 0 ? [achatEn * H.repli[0], achatEn * H.repli[1]] : null), cpcFrP: { cpc: x.cpcFr || null, poids: achatFr }, cpcEnP: { cpc: x.cpcEn || null, poids: achatEn } };
   });
-  const fr = avecLangue.filter((x) => x.achatFr > 0).sort((a, b) => b.achatFr - a.achatFr);
-  let grands = fr.filter((x) => x.achatFr >= H.seuilCampagne);
+  const fr = avecLangue.filter((x) => x.achatFr > 0).sort((a, b) => (b.porFr ? b.porFr[1] : 0) - (a.porFr ? a.porFr[1] : 0) || b.achatFr - a.achatFr);
+  let grands = fr.filter((x) => x.porFr && x.porFr[1] >= H.clicsCampagne);
   if (!grands.length) grands = fr.slice(0, 2);   // petit marché : on garde au moins les deux plus gros services
   const petits = fr.filter((x) => !grands.includes(x));
   const inclus = new Set();
   const campagnes = grands.slice(0, 5).map((x) => { inclus.add(x.nom); return { nom: x.nom, langue: "fr", volume: x.achatFr, groupes: x.exFr.length ? x.exFr.slice(0, 4) : [x.nom], cpc: x.cpcFr || null, potentiel: x.porFr, note: "" }; });
   const reste = grands.slice(5).concat(petits);
   const volReste = reste.reduce((t, x) => t + x.achatFr, 0);
-  if (volReste >= H.seuilCampagne) {
+  const porReste = sommePor(reste.map((x) => x.porFr));
+  if (porReste && porReste[1] >= H.clicsCampagne) {
     reste.forEach((x) => inclus.add(x.nom));
     campagnes.push({ nom: reste.length === 1 ? reste[0].nom : "Autres services", langue: "fr", volume: volReste, groupes: reste.slice(0, 4).map((x) => x.nom), cpc: cpcMoyen2(reste.map((x) => x.cpcFrP)), potentiel: sommePor(reste.map((x) => x.porFr)), note: "" });
   }
@@ -97,7 +101,8 @@ export function calculerStrategie(d) {
   const lg = d.apercu.langues || {};
   const sansLangue = !services.some((x) => typeof x.volumeFr === "number");
   const achatEn = sansLangue ? R0((lg.en || 0) * (Vf / V)) : avecLangue.reduce((t, x) => t + x.achatEn, 0);
-  if (achatEn >= H.seuilCampagne && achatEn / (achatEn + achatFrTotal || 1) >= 0.15) {
+  const porEnTotal = sommePor(avecLangue.map((x) => x.porEn));
+  if (achatEn > 0 && porEnTotal && porEnTotal[1] >= H.clicsAnglais) {
     const exEn = [...new Set(avecLangue.flatMap((x) => x.exEn))].slice(0, 4);
     campagnes.push({ nom: "Recherches en anglais", langue: "en", volume: achatEn, potentiel: sommePor(avecLangue.map((x) => x.porEn)), cpc: cpcMoyen2(avecLangue.map((x) => x.cpcEnP)), groupes: exEn.length ? exEn : ["Mêmes services, annonces et page en anglais"], note: "Annonces et page de destination en anglais." });
   }
