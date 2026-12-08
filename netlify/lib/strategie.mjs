@@ -11,7 +11,8 @@ export const HYPOTHESES = {
   marge: 0.15,                     // fourchette de l'objectif : ± 15 %
   clicsApprentissage: 100,         // clics par mois sous lesquels Google apprend lentement : la phase de démarrage sera plus longue
   clicsMax: [50, 150],             // objectif de la phase 3 sous 50 : volume trop faible ; sous 150 : à certaines conditions
-  portee: [2, 4],                  // la prévision Google sous-estime la portée réelle : constatée entre 2 et 4 fois sur des comptes réels (hypothèse, à revoir avec plus de comptes)
+  portee: [2, 4],                  // la prévision Google sous-estime la portée réelle : constatée entre 2 et 4 fois sur des comptes réels de taille petite à moyenne (hypothèse, à revoir avec plus de comptes)
+  porteeGrand: [1, 1.5],           // sur un très gros marché la longue traîne pèse moins : le coefficient diminue entre 300 et 5 000 clics prévus par Google
   seuilCampagne: 150,              // (repli sans prévision) recherches d'achat par mois pour une campagne à part
   clicsCampagne: 40,               // clics potentiels (haut de la fourchette) pour justifier une campagne à part
   clicsAnglais: 30,                // idem pour la campagne en anglais
@@ -73,6 +74,10 @@ export function calculerStrategie(d) {
   // Architecture : une campagne par service, sur les recherches d'achat seulement, classées par volume d'achat.
   // Les recherches en anglais ont leur propre campagne : jamais d'anglais dans une ligne « Français ».
   const ratio = (x) => (x.volumeIntentionForte != null && x.volume > 0 ? x.volumeIntentionForte / x.volume : 0.3);
+  // Coefficient de portée : plein sur un petit marché, réduit sur un gros marché (interpolation sur l'échelle logarithmique).
+  const totalPrev = services.reduce((t, x) => t + ((x.prevision && x.prevision.fr && x.prevision.fr.haut) || 0) + ((x.prevision && x.prevision.en && x.prevision.en.haut) || 0), 0);
+  const t = Math.min(1, Math.max(0, (Math.log10(Math.max(totalPrev, 1)) - Math.log10(300)) / (Math.log10(5000) - Math.log10(300))));
+  const kBas = H.portee[0] + (H.porteeGrand[0] - H.portee[0]) * t, kHaut = H.portee[1] + (H.porteeGrand[1] - H.portee[1]) * t;
   const avecLangue = services.map((x) => {
     const sait = typeof x.volumeFr === "number";
     const exFr = sait ? (x.exemplesFr || []) : (x.recherches || []).filter((r) => !estAnglais(r));
@@ -81,7 +86,7 @@ export function calculerStrategie(d) {
     const achatFr = R0(volFr * ratio(x)), achatEn = sait ? R0((x.volumeEn || 0) * ratio(x)) : 0;
     // Clics potentiels (prévision Google, expression = bas, large = haut) × coefficient de portée. Sans prévision : repli sur le volume × part × taux de clic.
     const pv = x.prevision || {};
-    const por = (l) => (l ? [l.bas * H.portee[0], l.haut * H.portee[1]] : null);
+    const por = (l) => (l ? [l.bas * kBas, l.haut * kHaut] : null);
     return { ...x, exFr, exEn, achatFr, achatEn, porFr: por(pv.fr) || (achatFr > 0 ? [achatFr * H.repli[0], achatFr * H.repli[1]] : null), porEn: por(pv.en) || (achatEn > 0 ? [achatEn * H.repli[0], achatEn * H.repli[1]] : null), cpcFrP: { cpc: x.cpcFr || null, poids: achatFr }, cpcEnP: { cpc: x.cpcEn || null, poids: achatEn } };
   });
   const fr = avecLangue.filter((x) => x.achatFr > 0).sort((a, b) => (b.porFr ? b.porFr[1] : 0) - (a.porFr ? a.porFr[1] : 0) || b.achatFr - a.achatFr);
