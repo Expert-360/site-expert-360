@@ -27,7 +27,7 @@ async function prevision(token, kws, lang, matchType, budgetJour, cpcMax) {
     }),
   });
   const t = await r.text();
-  if (!r.ok) return { erreur: r.status, detail: t.slice(0, 400) };
+  if (!r.ok) return { erreur: r.status, detail: t.slice(0, 2500) };
   const m = (JSON.parse(t).campaignForecastMetrics) || {};
   return { impressions: Number(m.impressions || 0), clics: Number(m.clicks || 0), cout: Number(m.costMicros || 0) / 1e6, brut: m };
 }
