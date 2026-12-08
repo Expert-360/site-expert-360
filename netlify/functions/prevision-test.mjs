@@ -36,6 +36,11 @@ export default async (req) => {
   if (u.searchParams.get("k") !== CLE) return new Response("non", { status: 403 });
   const b = await req.json();
   const token = await tok();
+  if (b.raw) {
+    const cid = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
+    const r = await fetch(`https://googleads.googleapis.com/${b.v || "v24"}/customers/${cid}:generateKeywordForecastMetrics`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "login-customer-id": cid, "Content-Type": "application/json" }, body: JSON.stringify(b.raw) });
+    return Response.json({ status: r.status, texte: (await r.text()).slice(0, 3000) });
+  }
   const sortie = {};
   for (const mt of b.types || ["EXACT", "PHRASE", "BROAD"]) {
     const fr = b.fr?.length ? await prevision(token, b.fr, "languageConstants/1002", mt, b.budget || 1000, b.cpc || 30) : null;
