@@ -520,7 +520,7 @@
         '<input type="text" class="ria-hp" name="bot" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<button type="submit" class="btn btn-outline">Recevoir le rapport</button></div><p class="audit-error ria-inline-err" role="alert" hidden></p></form>';
     return '<div class="ria-card ria-fin">' + mail +
-      '<div class="ria-fin-rdv"><p><b>Ces chiffres vous parlent ?</b> On regarde ensemble comment les appliquer à votre entreprise.</p>' +
+      '<div class="ria-fin-rdv"><p><b>Ces chiffres vous parlent ?</b> Une personne de l’équipe peut regarder ce rapport avec vous et voir comment l’appliquer à votre entreprise.</p>' +
       '<p class="ria-contact-print"><b>Réserver un appel :</b> calendly.com/lamri-l8ih/30min · 438 989-8811 · l.lamri@expert-360.ca</p>' +
       '<div class="ria-actions"><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel</a>' +
       '<button type="button" class="btn btn-outline ria-pdf">⬇ Enregistrer en PDF</button></div></div></div>';
@@ -545,6 +545,7 @@
   }
   function resumeHtml(p, kws) {
     var st = data.strategie, h = '<div class="ria-resume">';
+    h += '<p class="ria-agent">Analyse préparée par <b>Insight360</b>, l’agent IA d’Expert 360.</p>';
     if (st && st.verdict) h += '<p class="ria-verdict">' + esc(st.verdict.titre) + '</p>';
     var camps = ((st && st.architecture && st.architecture.campagnes) || []).filter(function (c) { return !/Marque/.test(c.nom); });
     var vol = camps.reduce(function (t, c) { return t + (c.volume || 0); }, 0);
@@ -601,7 +602,7 @@
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
     h += sec(data.strategie ? '05' : '04', 'Méthode', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées. Les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec, et les coûts par clic des fourchettes estimées pour une annonce en haut de page.</p></div>');
     h += finHtml();
-    h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
+    h += '<p class="ria-foot">Préparé par Insight360, agent IA d’Expert 360 · expert-360.ca</p>';
     h += '<div class="ria-sticky"><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel gratuit</a></div>';
     if (!box._tg) { box._tg = 1; box.addEventListener('toggle', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('ria-sec') && mobile()) ouverts[t.getAttribute('data-t')] = t.open; }, true); window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll('details'), function (d) { d.open = true; }); }); }
     var gardeCourriel = box.querySelector('.ria-inline-email'), valeurGardee = gardeCourriel ? gardeCourriel.value : '';
