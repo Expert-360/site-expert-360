@@ -19,19 +19,6 @@ export default async (req) => {
   const site = { host: u.hostname.replace(/^www\./, ""), url: u.origin + "/" };
 
   const t0 = Date.now();
-  // Diagnostic (lecture seule d'une page d'accueil publique) : statut et cause réseau selon l'identité du lecteur.
-  if (body.diag === true) {
-    const uas = { actuel: "Mozilla/5.0 (compatible; Expert360-Audit/1.0; +https://expert-360.ca/opportunity-google-ads)", navigateur: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", aucun: "" };
-    const sortie = {};
-    for (const [n, ua] of Object.entries(uas)) for (const h of [site.host, "www." + site.host]) {
-      const k = n + "|" + h;
-      try {
-        const r = await fetch("https://" + h + "/", { redirect: "manual", signal: AbortSignal.timeout(5000), headers: ua ? { "User-Agent": ua, Accept: "text/html" } : {} });
-        sortie[k] = { s: r.status, loc: r.headers.get("location") || undefined, srv: r.headers.get("server") || undefined };
-      } catch (e) { sortie[k] = { e: String(e.message || e), cause: String((e.cause && (e.cause.code || e.cause.message)) || "") }; }
-    }
-    return json(sortie);
-  }
   // Un même domaine garde le même profil pendant 30 jours : version FR, version EN ou sous-page, même résultat.
   const cle = cleDomaine("profil", site.host);
   if (body.fresh !== true) {
