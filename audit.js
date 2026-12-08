@@ -420,7 +420,13 @@
     var bas = sig2(n * 0.9), haut = sig2(n * 1.1); if (haut <= bas) haut = bas + (n < 100 ? 5 : 0);
     return nf.format(bas) + ' – ' + nf.format(haut);
   }
-  function sec(n, titre, corps) { return '<h3 class="ria-h"><span>' + n + '</span>' + esc(titre) + '</h3>' + corps; }
+  // Sections : repliables sur mobile (la première reste ouverte), toujours ouvertes sur ordinateur et à l'impression.
+  var ouverts = {};
+  function mobile() { return window.matchMedia && window.matchMedia('(max-width:600px)').matches; }
+  function sec(n, titre, corps) {
+    var ouvert = mobile() ? (ouverts[titre] !== undefined ? ouverts[titre] : n === '01') : true;
+    return '<details class="ria-sec" data-t="' + esc(titre) + '"' + (ouvert ? ' open' : '') + '><summary class="ria-h"><span>' + n + '</span>' + esc(titre) + '</summary>' + corps + '</details>';
+  }
   function verrou(titre) {
     return '<div class="ria-card ria-lock"><p>' + esc(titre) + '</p><p class="ria-blur">■■■■■■■■■■ ■■■■■■ ■■■■■■■■■■■■ ■■■■■■■ ■■■■■■■■■ ■■■■■■■■■■■■■■ ■■■■■ ■■■■■■■■■■</p>' +
       '<button type="button" class="btn btn-orange btn-sm ria-unlock">🔒 Débloquer avec votre courriel</button></div>';
@@ -501,7 +507,7 @@
         '</ul></div>';
     }).join('') + '</div>';
     var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Clics potentiels : maximum atteignable avec un budget suffisant. Le nombre de clics réel dépend du budget (clics ≈ budget ÷ coût par clic). Ordre de grandeur à partir des prévisions de Google, à confirmer au lancement. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat.' + (st.calendrier ? ' ' + esc(st.calendrier) : '') + '</p>';
-    return sec('05', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
+    return sec('04', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
       '<h4 class="ria-h4">Architecture recommandée</h4>' + arch +
       '<h4 class="ria-h4">Trois phases : de l’apprentissage à la stabilisation</h4>' + ph + cpc);
   }
@@ -537,47 +543,67 @@
       err.hidden = false; btn.disabled = false; btn.textContent = 'Recevoir le rapport';
     }
   }
+  function resumeHtml(p, kws) {
+    var st = data.strategie, h = '<div class="ria-resume">';
+    if (st && st.verdict) h += '<p class="ria-verdict ria-verdict-' + esc(st.verdict.feu) + '">' + esc(st.verdict.titre) + '</p>';
+    var camps = ((st && st.architecture && st.architecture.campagnes) || []).filter(function (c) { return !/Marque/.test(c.nom); });
+    var vol = camps.reduce(function (t, c) { return t + (c.volume || 0); }, 0);
+    var ph = st && st.phases && st.phases[2], cl = ph && ph.clics ? (Array.isArray(ph.clics) ? ph.clics[0] : ph.clics) : null;
+    var sc = { Faible: 1, Moyenne: 2 }, tot = 0, pds = 0;
+    (kws || []).forEach(function (k) { var w = k.volume || 0; tot += w; pds += w * (sc[k.concurrence] || 3); });
+    var moy = tot ? pds / tot : 0, conc = !tot ? null : moy < 1.67 ? 'Faible' : moy < 2.34 ? 'Moyenne' : 'Élevée';
+    var tuile = function (v, lib) { return '<div class="ria-kpi"><b>' + v + '</b><small>' + lib + '</small></div>'; };
+    h += '<div class="ria-kpis ria-kpis4">' +
+      (vol ? tuile(nf.format(sig2(vol)), 'recherches d’achat par mois') : '') +
+      (cl ? tuile('≈ ' + nf.format(cl), 'clics potentiels par mois') : '') +
+      (st && st.cpcMoyen ? tuile(money(st.cpcMoyen), 'coût par clic moyen') : '') +
+      (conc ? tuile(conc, 'concurrence') : '') + '</div></div>';
+    return h;
+  }
   function renderIA() {
     var box = $('rapport-ia'); if (!box || !data || !data.ia) return;
     var ia = data.ia, p = ia.profil, a = data.apercu, r = data.rapport, h = '';
     var services = ia.services || [], kws = r.motsCles || [];
     h += enteteImpression() + barre();
-    // 01 · Le métier
+    // Résumé en tête : verdict et 4 chiffres, avant le détail du métier.
+    h += resumeHtml(p, kws);
     var moitie = Math.ceil(p.services.length / 2);
     var liste = function (arr) { return '<ul>' + arr.map(function (x) { return '<li>' + esc(x.nom) + '</li>'; }).join('') + '</ul>'; };
-    h += sec('01', 'Le métier', '<div class="ria-card"><p><b>Métier de ' + esc(p.entreprise || data.site) + ' :</b> ' + esc(p.metier) + (p.zone ? ', ' + esc(p.zone) : '') + '.</p>' +
+    h += '<div class="ria-card ria-metier"><p><b>' + esc(p.entreprise || data.site) + '</b> · ' + esc(p.metier) + (p.zone ? ', ' + esc(p.zone) : '') + '.</p>' +
+      '<details class="ria-voir"><summary>Voir le détail du métier</summary>' +
       (p.clientele ? '<p class="ria-note">Clientèle : ' + esc(p.clientele) + '</p>' : '') +
       '<div class="ria-2col"><div>' + liste(p.services.slice(0, moitie)) + '</div><div>' + liste(p.services.slice(moitie)) + '</div></div>' +
-      (p.atouts && p.atouts.length ? '<p class="ria-note"><b>Atouts à mettre en avant dans les annonces :</b> ' + esc(p.atouts.join(' · ')) + '</p>' : '') + '</div>');
+      (p.atouts && p.atouts.length ? '<p class="ria-note"><b>Atouts à mettre en avant dans les annonces :</b> ' + esc(p.atouts.join(' · ')) + '</p>' : '') + '</details></div>';
     // 03 · Les recherches principales
     var max = Math.max.apply(null, kws.map(function (k) { return k.volume; }).concat([1]));
     var vis = kws;
-    h += sec('02', 'Les recherches principales liées au métier', '<div class="ria-card"><table><tr><th>Recherche</th><th class="n">Volume</th><th class="ria-barcol"></th><th class="n">CPC (fourchette)</th><th>Concurrence</th></tr>' +
+    h += sec('01', 'Les recherches principales liées au métier', '<div class="ria-card"><table><tr><th>Recherche</th><th class="n">Volume</th><th class="ria-barcol"></th><th class="n">CPC (fourchette)</th><th>Concurrence</th></tr>' +
       vis.map(function (k) { return '<tr><td>' + esc(k.mot) + (k.langue === 'en' ? ' <span class="ria-en">EN</span>' : '') + '</td><td class="n">' + nf.format(k.volume) + '</td><td><div class="ria-bar" style="width:' + Math.max(2, Math.round(k.volume / max * 100)) + '%"></div></td><td class="n">' + cpcR(k) + '</td><td>' + tag(k.concurrence) + '</td></tr>'; }).join('') +
       '</table></div>');
     // 04 · Saisonnalité et régions
     var ms = r.saisonnalite || [];
     var regs = (data.regions || []).slice(0, 6), rmax = regs.length ? regs[0].recherches : 1;
-    h += sec('03', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches d’achat liées aux services, par mois</b>' + courbe(ms) +
+    h += sec('02', 'Saisonnalité et régions', '<div class="ria-card"><b>Recherches d’achat liées aux services, par mois</b>' + courbe(ms) +
       '<p class="ria-note">Pic en ' + esc(moisLong(r.moisFort)) + ', creux en ' + esc(moisLong(r.moisFaible)) + '. Le budget doit suivre cette courbe.</p></div>' +
       (regs.length ? '<div class="ria-card"><b>Où ça cherche</b><table>' + regs.map(function (g) { return '<tr><td>' + esc(g.ville) + '</td><td class="n">' + nf.format(g.recherches) + '</td><td style="width:55%"><div class="ria-bar" style="width:' + Math.max(3, Math.round(g.recherches / rmax * 100)) + '%"></div></td></tr>'; }).join('') + '</table></div>' : ''));
     // 04 · Ce que je remarque (après le courriel)
     if (!redac) {
-      h += sec('04', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
+      h += sec('03', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Rédaction des recommandations en cours…</p></div>');
     } else if (redac.erreur) {
-      h += sec('04', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
+      h += sec('03', 'Ce que je remarque', '<div class="ria-card"><p class="ria-note">Les recommandations n’ont pas pu être rédigées. Réservez un appel : on vous les présente de vive voix.</p></div>');
     } else {
-      h += sec('04', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
+      h += sec('03', 'Ce que je remarque', '<div class="ria-card"><ul>' + redac.observations.map(function (o) { return '<li><b>' + esc(o.titre) + '</b> ' + esc(o.texte) + '</li>'; }).join('') +
         ((redac.negatifs || []).length ? '<li><b>Mots-clés négatifs dès le départ :</b> ' + esc(redac.negatifs.join(', ')) + '.</li>' : '') + '</ul></div>');
     }
     // 05 · Stratégie recommandée : verdict, architecture, 3 phases (tout est visible)
     h += strategieHtml(data.strategie);
     // 06 · Méthode et limites
     var memo = data.cache ? ' Analyse du ' + new Date(data.cache).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', conservée 30 jours pour que les résultats restent comparables.' : '';
-    h += sec(data.strategie ? '06' : '05', 'Méthode', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées. Les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec, et les coûts par clic des fourchettes estimées pour une annonce en haut de page.</p></div>');
+    h += sec(data.strategie ? '05' : '04', 'Méthode', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées. Les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec, et les coûts par clic des fourchettes estimées pour une annonce en haut de page.</p></div>');
     h += finHtml();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
     h += '<div class="ria-sticky"><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel gratuit</a></div>';
+    if (!box._tg) { box._tg = 1; box.addEventListener('toggle', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('ria-sec') && mobile()) ouverts[t.getAttribute('data-t')] = t.open; }, true); window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll('details'), function (d) { d.open = true; }); }); }
     var gardeCourriel = box.querySelector('.ria-inline-email'), valeurGardee = gardeCourriel ? gardeCourriel.value : '';
     box.innerHTML = h;
     // Mobile : chaque tableau avec en-têtes devient une pile de cartes (libellés repris des en-têtes).

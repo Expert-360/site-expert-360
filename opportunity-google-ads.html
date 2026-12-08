@@ -317,6 +317,24 @@ body{background:#fff !important}
 }
 @media (max-width:600px){.ria-ex{display:none}.ria-2col{grid-template-columns:1fr}.ria-barcol,.ria-card td:nth-child(3):has(.ria-bar){display:none}.ria-chart em{display:none}}
 
+
+.ria-resume{margin:var(--e2) 0}
+.ria-verdict{font-size:1.05rem;font-weight:700;color:#12324a;margin:0 0 4px;padding:10px 14px;border-left:6px solid #9aa5b1;background:#f6f8fa;border-radius:0 10px 10px 0}
+.ria-verdict-vert{border-left-color:#1f9d55}.ria-verdict-jaune{border-left-color:#e0a100}.ria-verdict-rouge{border-left-color:#c0392b}
+.ria-kpis4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.ria-metier{margin-top:var(--e2)}
+.ria-voir summary{cursor:pointer;color:#12324a;font-weight:600;font-size:.9rem;min-height:36px;display:flex;align-items:center}
+.ria-sec>summary.ria-h{list-style:none;display:flex;align-items:center;margin:var(--e4) 0 var(--e2)}
+.ria-sec>summary.ria-h::-webkit-details-marker{display:none}
+@media screen and (min-width:601px){.ria-sec>summary.ria-h{pointer-events:none;cursor:default}}
+@media screen and (max-width:600px){
+.ria-sec{border-top:1px solid #e3e7eb}
+.ria-sec>summary.ria-h{margin:0;min-height:52px;cursor:pointer;font-size:1.05rem}
+.ria-sec>summary.ria-h::after{content:"+";margin-left:auto;font-size:1.4rem;color:#5b6773}
+.ria-sec[open]>summary.ria-h::after{content:"–"}
+.ria-sec[open]>summary.ria-h{margin-bottom:var(--e2)}
+.ria-kpis4{grid-template-columns:1fr 1fr}.ria-kpi b{font-size:1.35rem}
+}
 .ria-sticky{display:none}
 @media screen and (max-width:600px){
 html,body{overflow-x:hidden}
@@ -528,6 +546,6 @@ html,body{overflow-x:hidden}
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=45" defer></script>
+<script src="/audit.js?v=46" defer></script>
 </body>
 </html>
