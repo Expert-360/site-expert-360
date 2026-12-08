@@ -577,8 +577,18 @@
     h += sec(data.strategie ? '06' : '05', 'Méthode', '<div class="ria-card ria-note"><p><b>Zone et langues :</b> Québec, ' + esc(data.langue || 'français') + '.' + memo + '</p><p><b>Méthode :</b> le site a été lu pour comprendre le métier et les services. Google Keyword Planner a ensuite été interrogé service par service (compte gestionnaire Expert 360), et seules les recherches liées aux services, avec une intention d’achat, ont été gardées. Les volumes sont des moyennes arrondies de Google sur 12 mois, au Québec, et les coûts par clic des fourchettes estimées pour une annonce en haut de page.</p></div>');
     h += finHtml();
     h += '<p class="ria-foot">Préparé par Expert 360 · expert-360.ca</p>';
+    h += '<div class="ria-sticky"><a class="btn btn-orange" href="https://calendly.com/lamri-l8ih/30min" target="_blank" rel="noopener">Réserver un appel gratuit</a></div>';
     var gardeCourriel = box.querySelector('.ria-inline-email'), valeurGardee = gardeCourriel ? gardeCourriel.value : '';
     box.innerHTML = h;
+    // Mobile : chaque tableau avec en-têtes devient une pile de cartes (libellés repris des en-têtes).
+    Array.prototype.forEach.call(box.querySelectorAll('.ria-card table'), function (t) {
+      var ths = t.querySelectorAll('tr th'); if (!ths.length) return;
+      var labels = Array.prototype.map.call(ths, function (x) { return x.textContent.trim(); });
+      t.classList.add('ria-stack');
+      Array.prototype.forEach.call(t.querySelectorAll('tr'), function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) { if (td.tagName === 'TD' && labels[i]) td.setAttribute('data-label', labels[i]); });
+      });
+    });
     var champ = box.querySelector('.ria-inline-email'); if (champ && valeurGardee) champ.value = valeurGardee;
     var fi = box.querySelector('.ria-inline-mail'); if (fi) fi.addEventListener('submit', envoyerInline);
     Array.prototype.forEach.call(box.querySelectorAll('.ria-mail'), function (b) { b.addEventListener('click', ouvrirCourriel); });
