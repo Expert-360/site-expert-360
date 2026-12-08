@@ -320,6 +320,14 @@ body{background:#fff !important}
 
 
 .audit-steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:0;margin:0}.audit-steps li{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;font-size:17px;color:var(--muted)}.audit-steps li::before{content:"0" counter(s);display:block;font-family:var(--mono);color:#f26f21;font-size:14px;margin-bottom:8px}.audit-steps b{color:var(--navy)}@media (max-width:760px){.audit-steps{grid-template-columns:1fr}}
+/* Rythme vertical uniforme : même espace haut/bas pour toutes les sections, fonds en alternance */
+:root{--sp:clamp(56px,7vw,96px)}
+.sec,.audit-panel{padding-top:var(--sp);padding-bottom:var(--sp)}
+.audit-hero{padding-bottom:clamp(40px,5vw,64px)}
+#audit-progress:not([hidden]) ~ #comment-ca-marche,#audit-result:not([hidden]) ~ #comment-ca-marche{display:none}
+.sec-head{margin-bottom:clamp(28px,4vw,48px)}
+.audit-steps li{margin:0}
+@media (max-width:600px){body:has(#audit-result:not([hidden])) .site-footer{padding-bottom:calc(36px + 84px)}}
 .ria-resume{margin:var(--e2) 0}
 .ria-verdict{font-size:1.05rem;font-weight:700;color:#12324a;margin:0 0 4px;padding:10px 14px;border-left:6px solid #9aa5b1;background:#f6f8fa;border-radius:0 10px 10px 0}
 .ria-verdict-vert{border-left-color:#1f9d55}.ria-verdict-jaune{border-left-color:#e0a100}.ria-verdict-rouge{border-left-color:#c0392b}
@@ -403,19 +411,6 @@ html,body{overflow-x:hidden}
 <p class="audit-note">Gratuit · Données Google Ads officielles · Québec · Français et anglais</p>
 <p id="audit-error" class="audit-error" role="alert" hidden></p>
 </div>
-</div>
-</section>
-
-<section id="comment-ca-marche" class="sec">
-<div class="container">
-<div class="sec-head"><div class="stack"><span class="eyebrow">Comment ça marche</span><h2 class="display h2">Le potentiel Google Ads de votre secteur, <span class="accent">en trois étapes.</span></h2></div></div>
-<ol class="audit-steps"><li><b>Entrez l’adresse de votre site.</b> Aucun compte Google Ads ni installation n’est nécessaire.</li><li><b>L’outil lit votre site</b> et interroge les données de Google Ads : recherches d’achat, coût par clic, concurrence et saisonnalité au Québec.</li><li><b>Vous recevez votre rapport</b> avec les clics potentiels et une structure de campagnes, à enregistrer en PDF ou à recevoir par courriel.</li></ol>
-</div>
-</section>
-<section id="faq-audit" class="sec sec-white">
-<div class="container faq-wrap">
-<div class="stack"><span class="eyebrow">Questions fréquentes</span><h2 class="display h2">Avant de lancer <span class="accent">l’analyse.</span></h2></div>
-<div class="faq"><details><summary>Que fait cet outil ?</summary><p>Il lit votre site pour comprendre votre métier, puis interroge les données de Google Ads pour estimer, au Québec, le nombre de recherches d’achat par mois, le coût par clic, la concurrence, la saisonnalité et les clics potentiels.</p></details><details><summary>Est-ce vraiment gratuit ?</summary><p>Oui. L’analyse et le rapport sont gratuits et sans engagement. L’appel de 30 minutes pour en discuter est facultatif.</p></details><details><summary>D’où viennent les chiffres ?</summary><p>De Google. Les volumes de recherche et les coûts par clic viennent du Planificateur de mots clés de Google Ads, et les clics potentiels des prévisions de Google. Ce sont des estimations, à confirmer au lancement d’une campagne.</p></details><details><summary>Combien coûte Google Ads au Québec ?</summary><p>Ça dépend du secteur : un clic peut coûter moins de 1 $ ou plus de 20 $. Le rapport estime le coût par clic pour votre métier. Le nombre de clics, lui, dépend du budget : clics ≈ budget ÷ coût par clic.</p></details><details><summary>Faut-il un compte Google Ads pour utiliser l’outil ?</summary><p>Non. L’analyse se fait sans accès à votre compte et sans rien installer.</p></details><details><summary>Pourquoi certains de mes services n’ont-ils pas de campagne ?</summary><p>Un service n’a sa propre campagne que s’il y a assez de recherches d’achat. Les marchés très spécialisés sont souvent sous-estimés par les outils de Google : peu de recherches visibles ne veut pas dire pas de demande.</p></details><details><summary>Pour quelles régions et quelles langues ?</summary><p>L’analyse porte sur le Québec, en français et en anglais.</p></details></div>
 </div>
 </section>
 
@@ -531,6 +526,19 @@ html,body{overflow-x:hidden}
 </section>
 
 <!-- MODIF 5 : section « Comment lire le score » supprimée -->
+<section id="comment-ca-marche" class="sec sec-white">
+<div class="container">
+<div class="sec-head"><div class="stack"><span class="eyebrow">Comment ça marche</span><h2 class="display h2">Le potentiel Google Ads de votre secteur, <span class="accent">en trois étapes.</span></h2></div></div>
+<ol class="audit-steps"><li><b>Entrez l’adresse de votre site.</b> Aucun compte Google Ads ni installation n’est nécessaire.</li><li><b>L’outil lit votre site</b> et interroge les données de Google Ads : recherches d’achat, coût par clic, concurrence et saisonnalité au Québec.</li><li><b>Vous recevez votre rapport</b> avec les clics potentiels et une structure de campagnes, à enregistrer en PDF ou à recevoir par courriel.</li></ol>
+</div>
+</section>
+<section id="faq-audit" class="sec">
+<div class="container faq-wrap">
+<div class="stack"><span class="eyebrow">Questions fréquentes</span><h2 class="display h2">Avant de lancer <span class="accent">l’analyse.</span></h2></div>
+<div class="faq"><details><summary>Que fait cet outil ?</summary><p>Il lit votre site pour comprendre votre métier, puis interroge les données de Google Ads pour estimer, au Québec, le nombre de recherches d’achat par mois, le coût par clic, la concurrence, la saisonnalité et les clics potentiels.</p></details><details><summary>Est-ce vraiment gratuit ?</summary><p>Oui. L’analyse et le rapport sont gratuits et sans engagement. L’appel de 30 minutes pour en discuter est facultatif.</p></details><details><summary>D’où viennent les chiffres ?</summary><p>De Google. Les volumes de recherche et les coûts par clic viennent du Planificateur de mots clés de Google Ads, et les clics potentiels des prévisions de Google. Ce sont des estimations, à confirmer au lancement d’une campagne.</p></details><details><summary>Combien coûte Google Ads au Québec ?</summary><p>Ça dépend du secteur : un clic peut coûter moins de 1 $ ou plus de 20 $. Le rapport estime le coût par clic pour votre métier. Le nombre de clics, lui, dépend du budget : clics ≈ budget ÷ coût par clic.</p></details><details><summary>Faut-il un compte Google Ads pour utiliser l’outil ?</summary><p>Non. L’analyse se fait sans accès à votre compte et sans rien installer.</p></details><details><summary>Pourquoi certains de mes services n’ont-ils pas de campagne ?</summary><p>Un service n’a sa propre campagne que s’il y a assez de recherches d’achat. Les marchés très spécialisés sont souvent sous-estimés par les outils de Google : peu de recherches visibles ne veut pas dire pas de demande.</p></details><details><summary>Pour quelles régions et quelles langues ?</summary><p>L’analyse porte sur le Québec, en français et en anglais.</p></details></div>
+</div>
+</section>
+
 </main>
 <dialog id="mail-dialog" class="mail-dialog" aria-labelledby="mail-title">
 <form id="mail-form" novalidate>
