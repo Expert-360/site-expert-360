@@ -200,7 +200,7 @@ Services : ${profil.services.map((s, i) => i + ". " + s.nom).join(" ; ")}.
 
 // Rédaction de la section « Ce que je remarque », à partir des chiffres de Google
 // et du guide de bonnes pratiques d'Expert 360. Claude ne crée aucun chiffre de marché.
-const SYSTEME_REDIGER = `Tu es un expert Google Ads senior d'Expert 360 (Québec). Tu rédiges, en français, la section d'observations d'un audit Google Ads pour un prospect, à partir de son profil et des chiffres de Google Keyword Planner qu'on te donne.
+const SYSTEME_REDIGER = `Tu es un expert Google Ads senior d'Expert 360 (Québec). Tu rédiges, en français, la section d'observations d'une analyse d'opportunité Google Ads pour un prospect, à partir de son profil et des chiffres de Google Keyword Planner qu'on te donne.
 
 Bonnes pratiques d'Expert 360 à appliquer :
 - Pages de destination dédiées par service (formulaire court sur la page, bouton d'appel, sans menu), jamais la page d'accueil. Si le site a déjà des pages de service, ne dis pas « il vous faut des pages » : propose de les décliner en pages de soumission.

@@ -404,7 +404,7 @@
     f.namedItem('recherches').value = a.recherchesMois; f.namedItem('cpc').value = a.cpcMoyen;
     f.namedItem('concurrence').value = a.concurrence;
     f.namedItem('metier').value = (data.metier || []).slice(0, 6).join(', ');
-    if (modeIA) $('r-title').textContent = 'Analyse Opportunité Google Ads : ' + data.site;
+    if (modeIA) $('r-title').textContent = 'Analyse d’opportunité Google Ads : ' + data.site;
   }
 
 
