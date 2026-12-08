@@ -339,6 +339,7 @@ body{background:#fff !important}
 .agent-list li{display:inline-flex;align-items:center;gap:8px;transition:opacity .3s,transform .3s}
 .agent-list li.hid{opacity:0;transform:translateY(4px)}
 .agent-list .ck{color:var(--blue);font-weight:800}
+@media (min-width:601px){.agent-card{max-width:760px}.agent-list{flex-wrap:nowrap}}
 @media (max-width:600px){.agent-card{padding:16px;gap:12px}.agent-line{font-size:15.5px}.agent-list{flex-direction:column;gap:2px}}
 @media (prefers-reduced-motion:reduce){.agent-list li{transition:none}.agent-line.is-typing::after{animation:none}}
 .agent-av{flex:0 0 40px;height:40px;border-radius:50%;background:#0E2A3B;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:10px 0 9px;box-sizing:border-box}
@@ -598,6 +599,6 @@ timers.push(setTimeout(function(){type(0);},350));})();
 </div>
 </footer>
 <script src="/site.js" defer></script>
-<script src="/audit.js?v=54" defer></script>
+<script src="/audit.js?v=55" defer></script>
 </body>
 </html>
