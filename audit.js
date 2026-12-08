@@ -489,7 +489,7 @@
     var camps = (st.architecture && st.architecture.campagnes) || [];
     var arch = '<div class="ria-card"><table><tr><th>Campagne</th><th>Langue</th><th class="n">Recherches d’achat / mois</th><th class="n">Clics potentiels / mois</th><th class="n">CPC</th><th>Groupes d’annonces</th></tr>' +
       camps.map(function (c) {
-        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="n">' + (c.potentiel ? plage(c.potentiel[0], c.potentiel[1]) : '—') + '</td><td class="n">' + (c.cpc ? cpcPlage(c.cpc[0], c.cpc[1]) : '—') + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td></tr>';
+        return '<tr><td><b>' + esc(c.nom) + '</b>' + (c.note ? '<div class="ria-note">' + esc(c.note) + '</div>' : '') + '</td><td>' + (c.langue === 'en' ? 'Anglais' : 'Français') + '</td><td class="n">' + nf.format(c.volume) + '</td><td class="n">' + (c.potentiel ? 'environ ' + nf.format(Array.isArray(c.potentiel) ? c.potentiel[0] : c.potentiel) : '—') + '</td><td class="n">' + (c.cpc ? cpcPlage(c.cpc[0], c.cpc[1]) : '—') + '</td><td class="ria-ex">' + esc((c.groupes || []).join(' · ')) + '</td></tr>';
       }).join('') + '</table></div>' +
       (((st.architecture || {}).sansVolume || []).length ? '<p class="ria-note">Pas assez de recherches d’achat pour justifier une campagne : ' + esc(st.architecture.sansVolume.join(', ')) + '.</p>' : '');
     var ph = '<div class="ria-paliers">' + (st.phases || []).map(function (p, i) {
@@ -497,10 +497,10 @@
         '<b class="ria-palier-budget ria-phase-strat">' + esc(p.strategie) + '</b>' +
         '<ul><li>' + esc(p.but) + '</li>' +
         ((p.campagnes || []).length ? '<li><b>' + esc(p.verbe) + ' :</b> ' + esc(p.campagnes.join(', ')) + '</li>' : '') +
-        (p.clics ? '<li>Objectif : <b>' + plage(p.clics[0], p.clics[1]) + '</b> clics par mois</li>' : '<li>Objectif : <b>budget test à définir ensemble</b></li>') +
+        (p.clics ? '<li>Objectif : <b>environ ' + nf.format(Array.isArray(p.clics) ? p.clics[0] : p.clics) + '</b> clics par mois</li>' : '<li>Objectif : <b>budget test à définir ensemble</b></li>') +
         '</ul></div>';
     }).join('') + '</div>';
-    var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Clics potentiels : prévision de Google ajustée selon des comptes réels, à confirmer au lancement. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat.' + (st.calendrier ? ' ' + esc(st.calendrier) : '') + '</p>';
+    var cpc = '<p class="ria-note">Coût par clic moyen : <b>' + money(st.cpcMoyen) + '</b>. Clics potentiels : maximum atteignable avec un budget suffisant. Le nombre de clics réel dépend du budget (clics ≈ budget ÷ coût par clic). Ordre de grandeur à partir des prévisions de Google, à confirmer au lancement. Les objectifs de clics sont des cibles de trafic, pas des prévisions de résultat.' + (st.calendrier ? ' ' + esc(st.calendrier) : '') + '</p>';
     return sec('05', 'Stratégie recommandée', '<h4 class="ria-h4">Est-ce que Google Ads vaut le coup ?</h4>' + h +
       '<h4 class="ria-h4">Architecture recommandée</h4>' + arch +
       '<h4 class="ria-h4">Trois phases : de l’apprentissage à la stabilisation</h4>' + ph + cpc);

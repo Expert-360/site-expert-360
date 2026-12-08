@@ -135,13 +135,16 @@ export function calculerStrategie(d) {
   const limite = clics[0][1] < H.clicsApprentissage;   // trop peu de clics pour que Google apprenne vite
   const durees = limite ? ["Semaines 1 à 12", "Mois 4 à 8", "Mois 8 et plus"] : ["Semaines 1 à 6", "Mois 2 à 4", "Mois 4 et plus"];
   const de = (i) => principales.filter((c) => c.palier === noms[i]).map((c) => c.nom).concat(i === 0 ? campagnes.filter((c) => /Marque/.test(c.nom)).map((c) => c.nom) : []);
-  campagnes.forEach((c) => { c.potentiel = c.potentiel ? [arrondi(c.potentiel[0]), arrondi(c.potentiel[1])] : null; });
+  const centre = (a, b) => arrondi(Math.sqrt(Math.max(a, 1) * Math.max(b, 1)));   // un seul chiffre : milieu (géométrique) de la fourchette
+  campagnes.forEach((c) => { c.potentiel = c.potentiel ? centre(c.potentiel[0], c.potentiel[1]) : null; });
+  const clicsC = clics.map((x) => centre(x[0], x[1]));
+  for (let i = 1; i < 3; i++) if (clicsC[i] < clicsC[i - 1]) clicsC[i] = clicsC[i - 1];
   const phases = [
-    { nom: noms[0], duree: durees[0], strategie: "Maximiser les clics", clics: clics[0], campagnes: de(0), verbe: "Lancer",
+    { nom: noms[0], duree: durees[0], strategie: "Maximiser les clics", clics: clicsC[0], campagnes: de(0), verbe: "Lancer",
       but: "Récolter des données : quelles recherches sont tapées, quelles annonces sont cliquées. Un plafond de coût par clic garde le contrôle." },
-    { nom: noms[1], duree: durees[1], strategie: "Maximiser les conversions", clics: clics[1], campagnes: de(1), verbe: "Ajouter",
+    { nom: noms[1], duree: durees[1], strategie: "Maximiser les conversions", clics: clicsC[1], campagnes: de(1), verbe: "Ajouter",
       but: "Laisser Google chercher les clics qui deviennent des contacts et retirer les recherches inutiles." },
-    { nom: noms[2], duree: durees[2], strategie: "CPA cible", clics: clics[2], campagnes: de(2), verbe: "Ajouter",
+    { nom: noms[2], duree: durees[2], strategie: "CPA cible", clics: clicsC[2], campagnes: de(2), verbe: "Ajouter",
       but: "Piloter le coût par contact avec un CPA cible fixé sur le coût réel observé." },
   ];
 
@@ -157,7 +160,7 @@ export function calculerStrategie(d) {
     "Marché : environ " + sig2(principales.reduce((t, c) => t + c.volume, 0) || Vf).toLocaleString("fr-CA") + " recherches par mois au Québec où la personne veut acheter, souscrire ou demander un prix.",
     "Coût par clic moyen : environ " + cpc.toFixed(2).replace(".", ",") + " $.",
   ];
-  if (avecPot && !niche) raisons.splice(1, 0, "Potentiel de trafic à maturité : environ " + clics[2][0].toLocaleString("fr-CA") + " à " + clics[2][1].toLocaleString("fr-CA") + " clics par mois (estimation à partir des prévisions de Google, à confirmer au lancement).");
+  if (avecPot && !niche) raisons.splice(1, 0, "Potentiel de trafic à maturité : environ " + clicsC[2].toLocaleString("fr-CA") + " clics par mois. C'est le maximum atteignable avec un budget suffisant : le nombre de clics réel dépend du budget (clics ≈ budget ÷ coût par clic). Ordre de grandeur à partir des prévisions de Google, à confirmer au lancement.");
   if (niche) raisons.push("Marché de niche : la demande est peu visible dans les outils de Google, qui sous-estiment les recherches spécialisées. Mieux vaut des mots-clés très précis et un budget de test qu'un gros budget.");
   else if (feu === "jaune") raisons.push("Marché de taille moyenne : il faut viser juste (peu de campagnes, mots-clés précis) pour que chaque clic compte.");
   else raisons.push("Le volume d'achat est suffisant pour que Google apprenne et optimise.");
