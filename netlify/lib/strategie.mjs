@@ -121,7 +121,8 @@ export function calculerStrategie(d) {
   campagnes.filter((c) => /Marque/.test(c.nom)).forEach((c) => { c.palier = noms[0]; });
 
   // Coût par clic affiché : le bas de la fourchette d'enchères de Google (le haut est le prix du haut de page, le coût réellement payé est plus proche du bas : comptes réels ≈ 4,70 $ pour un bas de fourchette ≈ 5 $).
-  const cb = cpcMoyen2(principales.map((c) => ({ cpc: c.cpc, poids: c.volume })));
+  const baseCpc = principales.filter((c) => c.langue !== "en");   // la campagne en anglais tire la moyenne vers le bas : elle pèse peu dans le budget réel
+  const cb = cpcMoyen2((baseCpc.length ? baseCpc : principales).map((c) => ({ cpc: c.cpc, poids: c.volume })));
   const cpcAff = cb ? Math.round(Math.max(0.3, cb[0]) * 2) / 2 : Math.round(cpc * 0.5 * 2) / 2;
   const cpcHaut = cb ? Math.round(cb[1]) : null;
 
